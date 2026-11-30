@@ -776,7 +776,7 @@ struct Say {
 /// new key, so it is never served the old one.
 async fn speech(State(state): State<AppState>, headers: HeaderMap, Query(say): Query<Say>) -> Response {
     match state.voices.say(&state.pool, &say.language, &say.text, say.tempo).await {
-        Ok(sound) => {
+        Ok(voice::Said { sound, .. }) => {
             let etag = format!("\"{}\"", sound.key);
             if headers.get(header::IF_NONE_MATCH).and_then(|value| value.to_str().ok()) == Some(etag.as_str()) {
                 return (StatusCode::NOT_MODIFIED, [(header::ETAG, etag), (header::CACHE_CONTROL, NO_CACHE.to_string())]).into_response();

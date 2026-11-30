@@ -402,3 +402,44 @@ async fn an_engine_that_is_down_is_asked_once_per_screen() {
     assert_eq!(screen["piper"], "unreachable");
     assert_eq!(asked.load(Ordering::SeqCst), 1, "the engine that is down was asked again within one screen");
 }
+
+/// An `ElevenLabs` account whose month is spent: it lists its voices and
+/// refuses to say anything.
+async fn spent_elevenlabs() -> (String, Arc<Asked>) {
+    let asked = Arc::new(Asked::default());
+    let counter = asked.clone();
+    let app = Router::new()
+        .route(
+            "/v1/voices",
+            get(|| async { Json(json!({ "voices": [{ "voice_id": "rachel-id", "name": "Rachel" }] })) }),
+        )
+        .route(
+            "/v1/text-to-speech/{voice}",
+            post(move || {
+                let asked = counter.clone();
+                async move {
+                    asked.sentences.fetch_add(1, Ordering::SeqCst);
+                    (StatusCode::UNAUTHORIZED, Json(json!({ "detail": { "status": "quota_exceeded" } }))).into_response()
+                }
+            }),
+        );
+    (serve(app).await, asked)
+}
+
+#[tokio::test]
+async fn a_sentence_the_paid_voice_cannot_say_is_said_by_the_stand_in() {
+    let (piper_url, piper) = piper().await;
+    let (eleven_url, eleven) = spent_elevenlabs().await;
+    let voices = Voices::new(Some(Piper::new(&piper_url).unwrap()), Some(ElevenLabs::new("sk_test", &eleven_url).unwrap()));
+    let app = app(taught().await, voices);
+
+    let english = app.clone().oneshot(speech("en", "He is tired.", "normal")).await.unwrap();
+    assert_eq!(english.status(), StatusCode::OK, "a card is not silent because the month is spent");
+    assert_eq!(english.headers()[header::CONTENT_TYPE], "audio/wav");
+    assert_eq!(eleven.sentences.load(Ordering::SeqCst), 1, "the paid voice was asked first");
+    assert_eq!(
+        piper.last.lock().await.clone().unwrap()["voice"],
+        "en_US-lessac-medium",
+        "the stand-in speaks English"
+    );
+}

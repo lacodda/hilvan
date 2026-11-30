@@ -23,7 +23,7 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result, anyhow};
 use chrono::{DateTime, Datelike, Utc};
-use hilvan_core::lesson::{self as plan, Asks, Chapter, Item, Line, Part, Voice};
+use hilvan_core::lesson::{self as plan, Asks, Chapter, Item, Kind, Line, Part, Voice};
 use serde::{Deserialize, Serialize};
 use sqlx::{Row, SqlitePool};
 use tokio::sync::Mutex;
@@ -495,13 +495,13 @@ async fn make(pool: &SqlitePool, voices: &Voices, ffmpeg: &std::path::Path, id: 
     // Planned first on what the cache knows and guesses for the rest, so
     // what is said and paid for is what the lesson will use.
     let mut quotes = HashMap::new();
-    let lines: BTreeSet<Line> = items.iter().flat_map(Item::lines).collect();
+    let lines: BTreeSet<Line> = items.iter().flat_map(|item| item.lines(Kind::Recall)).collect();
     for line in lines {
         let (language, tempo) = voice_of(&line, &native, &target);
         let quote = voices.quote(pool, language, &line.text, tempo).await.map_err(|error| anyhow!("{error}"))?;
         quotes.insert(line, quote);
     }
-    let guessed = plan::plan(&items, length_ms, |line| {
+    let guessed = plan::plan(&items, Kind::Recall, length_ms, |line| {
         quotes.get(line).map(|quote| quote.cached_ms.unwrap_or_else(|| guess(line)))
     });
     anyhow::ensure!(!guessed.items.is_empty(), "No phrase fits in a lesson of {minutes} minutes.");
@@ -532,11 +532,11 @@ async fn make(pool: &SqlitePool, voices: &Voices, ffmpeg: &std::path::Path, id: 
     let mut decoded = HashMap::new();
     for (done, line) in needed.into_iter().enumerate() {
         let (language, tempo) = voice_of(&line, &native, &target);
-        let sound = voices
+        let said = voices
             .line(pool, language, &line.text, tempo)
             .await
             .map_err(|error| anyhow!("{:?} could not be said: {error}", line.text))?;
-        decoded.insert(line, splice::decode(ffmpeg, &sound.bytes).await?);
+        decoded.insert(line, splice::decode(ffmpeg, &said.sound.bytes).await?);
         sqlx::query("UPDATE lesson SET done = ? WHERE id = ?")
             .bind(i64::try_from(done + 1).unwrap_or(i64::MAX))
             .bind(id)
@@ -548,7 +548,7 @@ async fn make(pool: &SqlitePool, voices: &Voices, ffmpeg: &std::path::Path, id: 
     // Planned again on the real lengths, from the phrases the guess chose.
     let chosen: Vec<&Offered> = guessed.items.iter().map(|index| &offered[*index]).collect();
     let chosen_items: Vec<Item> = chosen.iter().map(|offer| offer.item.clone()).collect();
-    let real = plan::plan(&chosen_items, length_ms, |line| decoded.get(line).map(splice::Decoded::ms));
+    let real = plan::plan(&chosen_items, Kind::Recall, length_ms, |line| decoded.get(line).map(splice::Decoded::ms));
     anyhow::ensure!(!real.items.is_empty(), "No phrase fits in a lesson of {minutes} minutes.");
 
     let (contents, marks) = contents_of(&real, &chosen);

@@ -9,6 +9,12 @@
 //!
 //! Every sound is made once: [`cache`] keeps it in the database under a hash
 //! of everything that changes it.
+//!
+//! When the paid voice cannot speak - its month's credits are spent, or it
+//! cannot be reached - Piper stands in for it in the language being learnt,
+//! when Piper speaks that language: a lesson or a card in a plainer voice
+//! beats silence. What the stand-in said is cached under its own engine, so
+//! the native voice takes its lines back as soon as it can pay for them.
 
 pub mod budget;
 pub mod cache;
@@ -188,6 +194,15 @@ pub struct Spoken {
     /// True when the learner chose it; false when it is the default for the
     /// language's role.
     pub chosen: bool,
+}
+
+/// A line said, and by whom.
+#[derive(Debug, Clone)]
+pub struct Said {
+    pub sound: cache::Sound,
+    /// Said by the stand-in voice, because the language's own voice could
+    /// not say it.
+    pub stand_in: bool,
 }
 
 /// What went wrong asking for a sentence, in terms the client can act on.
@@ -391,7 +406,7 @@ impl Voices {
     /// the endpoint is not a free text-to-speech service, and a paid engine
     /// sits behind it. [`SpeakError::NoVoice`] when nothing speaks the
     /// language, [`SpeakError::Engine`] when the engine fails.
-    pub async fn say(&self, pool: &SqlitePool, language: &str, text: &str, tempo: Tempo) -> Result<cache::Sound, SpeakError> {
+    pub async fn say(&self, pool: &SqlitePool, language: &str, text: &str, tempo: Tempo) -> Result<Said, SpeakError> {
         let text = text.trim();
         if !material::speakable(pool, language, text).await? {
             return Err(SpeakError::NotInMaterial(text.to_string()));
@@ -400,7 +415,9 @@ impl Voices {
     }
 
     /// Says a line the tutor chose itself - one of a lesson's - in the voice
-    /// of its language, from the cache when it has been said before.
+    /// of its language, from the cache when it has been said before. When
+    /// that voice is the paid one and it fails, the stand-in says it, if
+    /// there is one for the language.
     ///
     /// Not checked against the material, because nobody outside asked for
     /// it: the server builds a lesson from its own sentences, and a lesson
@@ -409,20 +426,90 @@ impl Voices {
     /// # Errors
     ///
     /// [`SpeakError::NoVoice`] when nothing speaks the language,
-    /// [`SpeakError::Engine`] when the engine fails.
-    pub async fn line(&self, pool: &SqlitePool, language: &str, text: &str, tempo: Tempo) -> Result<cache::Sound, SpeakError> {
+    /// [`SpeakError::Engine`] when the engine fails and nothing stands in.
+    pub async fn line(&self, pool: &SqlitePool, language: &str, text: &str, tempo: Tempo) -> Result<Said, SpeakError> {
         let text = text.trim();
         let spoken = self.spoken(pool, language).await?.ok_or_else(|| SpeakError::NoVoice(language.to_string()))?;
         match spoken.voice.engine {
             Engine::Piper => {
                 let piper = self.piper.as_deref().ok_or_else(|| SpeakError::NoVoice(language.to_string()))?;
-                speak_cached(pool, piper, &spoken.voice.id, language, text, tempo).await
+                let sound = speak_cached(pool, piper, &spoken.voice.id, language, text, tempo).await?;
+                Ok(Said { sound, stand_in: false })
             }
             Engine::ElevenLabs => {
                 let elevenlabs = self.elevenlabs.as_deref().ok_or_else(|| SpeakError::NoVoice(language.to_string()))?;
-                speak_cached(pool, elevenlabs, &spoken.voice.id, language, text, tempo).await
+                match speak_cached(pool, elevenlabs, &spoken.voice.id, language, text, tempo).await {
+                    Ok(sound) => Ok(Said { sound, stand_in: false }),
+                    Err(SpeakError::Engine(error)) => {
+                        if self.stand_in(language).await.is_none() {
+                            return Err(SpeakError::Engine(error));
+                        }
+                        tracing::warn!(language, error = format!("{error:#}"), "the paid voice failed; the stand-in speaks");
+                        self.line_by_stand_in(pool, language, text, tempo).await
+                    }
+                    Err(other) => Err(other),
+                }
             }
         }
+    }
+
+    /// The voice that stands in for the paid one in a language: Piper's
+    /// first voice for it, when Piper is there and speaks it.
+    pub async fn stand_in(&self, language: &str) -> Option<Voice> {
+        self.piper.as_ref()?;
+        match self.listed(Engine::Piper).await {
+            Ok(voices) => voices.into_iter().find(|voice| !voice.languages.is_empty() && voice.speaks(language)),
+            Err(error) => {
+                tracing::warn!(error = format!("{error:#}"), "Piper did not list its voices; nothing stands in");
+                None
+            }
+        }
+    }
+
+    /// Who speaks a language in what the tutor makes now, as a lesson needs
+    /// to know before it is priced.
+    ///
+    /// # Errors
+    ///
+    /// [`SpeakError::NoVoice`] when nothing speaks the language.
+    pub async fn cast(&self, pool: &SqlitePool, language: &str) -> Result<Cast, SpeakError> {
+        let spoken = self.spoken(pool, language).await?.ok_or_else(|| SpeakError::NoVoice(language.to_string()))?;
+        Ok(match spoken.voice.engine {
+            Engine::ElevenLabs => Cast::Paid {
+                stand_in: self.stand_in(language).await.is_some(),
+            },
+            // A key is there and the learner did not choose Piper: the paid
+            // voice is meant to speak and is not offered now - it cannot be
+            // reached - so Piper is standing in already.
+            Engine::Piper if self.elevenlabs.is_some() && !spoken.chosen && !is_native(pool, language).await? => Cast::StandingIn,
+            Engine::Piper => Cast::Free,
+        })
+    }
+
+    /// Says a line in the stand-in voice, from the cache when it has said it
+    /// before.
+    ///
+    /// # Errors
+    ///
+    /// [`SpeakError::NoVoice`] when nothing stands in for the language,
+    /// [`SpeakError::Engine`] when the stand-in fails too.
+    pub async fn line_by_stand_in(&self, pool: &SqlitePool, language: &str, text: &str, tempo: Tempo) -> Result<Said, SpeakError> {
+        let text = text.trim();
+        let voice = self.stand_in(language).await.ok_or_else(|| SpeakError::NoVoice(language.to_string()))?;
+        let piper = self.piper.as_deref().ok_or_else(|| SpeakError::NoVoice(language.to_string()))?;
+        let sound = speak_cached(pool, piper, &voice.id, language, text, tempo).await?;
+        Ok(Said { sound, stand_in: true })
+    }
+
+    /// How long a line is in the stand-in voice's cache, when it has said it.
+    ///
+    /// # Errors
+    ///
+    /// [`SpeakError::NoVoice`] when nothing stands in for the language.
+    pub async fn quote_stand_in(&self, pool: &SqlitePool, language: &str, text: &str, tempo: Tempo) -> Result<Option<i64>, SpeakError> {
+        let voice = self.stand_in(language).await.ok_or_else(|| SpeakError::NoVoice(language.to_string()))?;
+        let piper = self.piper.as_deref().ok_or_else(|| SpeakError::NoVoice(language.to_string()))?;
+        Ok(cached_length(pool, piper, &voice.id, language, text.trim(), tempo).await?)
     }
 
     /// What saying a line would take, asked before it is said: how long it
@@ -446,6 +533,19 @@ impl Voices {
         };
         Ok(Quote { cached_ms, credits })
     }
+}
+
+/// Who speaks a language in a lesson: see [`Voices::cast`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Cast {
+    /// A local voice, chosen or the only one: nothing is paid, nothing
+    /// stands in.
+    Free,
+    /// The paid voice: a line it has not said costs credits. `stand_in` says
+    /// whether Piper can take over the lines the month cannot pay for.
+    Paid { stand_in: bool },
+    /// The paid voice cannot be reached, and Piper is speaking in its place.
+    StandingIn,
 }
 
 /// A line before it is said: see [`Voices::quote`].
