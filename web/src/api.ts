@@ -519,7 +519,7 @@ export interface Phrase {
   fresh: boolean
 }
 
-/** A stretch of a lesson's file: one phrase heard for the first time, or asked. */
+/** A stretch of a lesson's file: a phrase heard - for the first time, or in an echo lesson - or asked. */
 export interface Stretch {
   /** The phrase, by its place in the lesson's list. */
   phrase: number
@@ -528,12 +528,27 @@ export interface Stretch {
   end_ms: number
 }
 
+/**
+ * What kind of lesson: `recall` asks - a question, a pause to answer aloud,
+ * the answer - and is graded afterwards; `echo` says each phrase with room to
+ * say it after, and asks nothing.
+ */
+export type LessonKind = 'recall' | 'echo'
+
+/** What made a lesson: the learner, the morning, or a week made ahead. */
+export type LessonOrigin = 'asked' | 'morning' | 'ahead'
+
 /** An audio lesson, as the tutor makes it. */
 export interface Lesson {
   id: number
   asked_at: string
+  /** The tutor's day it is for, YYYY-MM-DD. */
+  day: string
+  kind: LessonKind
+  origin: LessonOrigin
   minutes: number
-  state: 'building' | 'ready' | 'failed'
+  /** `waiting`: made ahead, its turn not come - a stand makes one at a time. */
+  state: 'waiting' | 'building' | 'ready' | 'failed'
   /** Why it failed, in words to act on. */
   error: string | null
   /** While it is being made: the lines said so far, of how many. */
@@ -543,6 +558,10 @@ export interface Lesson {
   length_ms: number | null
   /** What its new lines cost the paid voice. */
   credits: number
+  /** How many of its phrases the stand-in voice said: the paid one could not pay, or be reached. */
+  stand_in: number
+  /** When it was graded, on whichever device; `null` until then. */
+  graded_at: string | null
   /** In the order first heard; empty until ready. */
   phrases: Phrase[]
   chapters: Stretch[]
@@ -554,8 +573,12 @@ export interface Lessons {
   minutes: number
   /** The lengths there are. */
   lengths: number[]
-  /** The lessons kept, the latest first. */
+  /** The lessons kept: the latest day first, the latest made first within a day. */
   lessons: Lesson[]
+  /** Whether the day's lesson is made every morning: lessons were taken this week. */
+  mornings: boolean
+  /** The podcast feed's path on the tutor, secret and all; `null` with no feed. */
+  feed: string | null
 }
 
 /** A word the inventory asks about. */
@@ -802,6 +825,9 @@ export const lessonPath = (id: number): string => `/lessons/${id}`
 /** Where a lesson's file is fetched from. */
 export const lessonAudioUrl = (id: number): string => `/api/lessons/${id}/audio`
 
+/** Where a lesson's file is saved from: handed over as a file named by its day and kind. */
+export const lessonDownloadUrl = (id: number): string => `/api/lessons/${id}/audio?download=true`
+
 export const api = {
   session: () => call<Session>('/session'),
   logIn: (password: string) => call<Session>('/session', { method: 'POST', body: JSON.stringify({ password }) }),
@@ -822,9 +848,15 @@ export const api = {
       body: JSON.stringify({ engine: voice.engine, voice: voice.id }),
     }),
   lessons: () => call<Lessons>('/lessons'),
-  /** Asks for a lesson of `minutes`; it is made on the stand, and followed by its id. */
-  askLesson: (minutes: number) => call<Lesson>('/lessons', { method: 'POST', body: JSON.stringify({ minutes }) }),
+  /** Asks for a lesson of `kind` and `minutes`; it is made on the stand, and followed by its id. */
+  askLesson: (minutes: number, kind: LessonKind) => call<Lesson>('/lessons', { method: 'POST', body: JSON.stringify({ minutes, kind }) }),
+  /** Asks for the week ahead: a recall lesson for every day of it that has none. */
+  askWeek: (minutes: number) =>
+    call<{ lessons: Lesson[] }>('/lessons/week', { method: 'POST', body: JSON.stringify({ minutes }) }).then((body) => body.lessons),
   lesson: (id: number) => call<Lesson>(lessonPath(id)),
+  /** Opens the podcast feed at a new address, retiring the old one. */
+  openFeed: () => call<{ feed: string }>('/feed', { method: 'POST' }).then((body) => body.feed),
+  closeFeed: () => remove('/feed'),
   ownWords: () => call<{ words: OwnWord[] }>('/own-words').then((body) => body.words),
   addOwnWord: (kind: OwnKind, native: string, target: string) =>
     call<OwnWord>('/own-words', { method: 'POST', body: JSON.stringify({ kind, native, target }) }),

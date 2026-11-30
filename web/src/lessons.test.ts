@@ -1,7 +1,22 @@
 import { describe, expect, it } from 'vitest'
 
-import type { Stretch } from '@/api'
-import { clock, hear, minutesLine, nextStart, playedThrough, PLAYED_MS, previousStart, stretchAt, type Listened } from '@/lessons'
+import type { Lesson, Stretch } from '@/api'
+import {
+  clock,
+  dayLine,
+  fileName,
+  hear,
+  minutesLine,
+  nextStart,
+  playedThrough,
+  PLAYED_MS,
+  previousStart,
+  stretchAt,
+  toPlay,
+  tutorDay,
+  type Kept,
+  type Listened,
+} from '@/lessons'
 
 /** A fresh phrase heard and then asked, a phrase asked, and the fresh one asked again. */
 const chapters: Stretch[] = [
@@ -84,5 +99,37 @@ describe('the words of a player', () => {
   it('shows a moment as minutes and seconds', () => {
     expect(clock(0)).toBe('0:00')
     expect(clock(725_400)).toBe('12:05')
+  })
+})
+
+/** A lesson on the device for `day`, made `id`-th. */
+function kept(id: number, day: string): Kept {
+  return { lesson: { id, day, kind: 'recall' } as Lesson, audio: new Blob() }
+}
+
+describe('the lessons on a phone', () => {
+  const week = [kept(1, '2026-11-29'), kept(2, '2026-11-30'), kept(5, '2026-11-30'), kept(3, '2026-12-01'), kept(4, '2026-12-02')]
+
+  it('plays today’s lesson first, the latest made of the day', () => {
+    expect(toPlay(week, '2026-11-30', () => false)?.lesson.id).toBe(5)
+    expect(toPlay(week, '2026-11-30', (id) => id === 5)?.lesson.id).toBe(2)
+  })
+
+  it('then one left from a day gone, and never one whose day has not come', () => {
+    expect(toPlay(week, '2026-11-30', (id) => id === 5 || id === 2)?.lesson.id).toBe(1)
+    expect(toPlay(week, '2026-11-30', (id) => id <= 2 || id === 5)).toBeNull()
+    expect(toPlay(week, '2026-12-01', (id) => id <= 2 || id === 5)?.lesson.id).toBe(3)
+  })
+
+  it('names a day as a person does, by the tutor’s day', () => {
+    expect(dayLine('2026-11-30', '2026-11-30')).toBe('Today')
+    expect(dayLine('2026-12-01', '2026-11-30')).toBe('Tomorrow')
+    expect(dayLine('2026-11-29', '2026-11-30')).toBe('Yesterday')
+    expect(dayLine('2026-12-03', '2026-11-30')).toBe('Thu 3 Dec')
+    expect(tutorDay(new Date('2026-11-30T23:30:00-03:00'))).toBe('2026-12-01')
+  })
+
+  it('names a file by its day and kind', () => {
+    expect(fileName({ day: '2026-11-30', kind: 'echo' })).toBe('hilvan-2026-11-30-echo.mp3')
   })
 })

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import type { Budget } from '@/api'
+import { speechUrl, type Budget } from '@/api'
 import { forecastLine, remainingLine } from '@/budget'
-import { sides, tempoFor, urlOf } from '@/speech'
+import { sides, spokenOf, tempoFor, urlOf } from '@/speech'
 
 const formula = { languages: { native: 'ru', target: 'en' } }
 const sample = { native: 'Я дома.', target: 'I am at home.', source: 'sample', asked: { sample: 1 } } as const
@@ -80,5 +80,19 @@ describe('the budget', () => {
 
   it('does not forecast from nothing', () => {
     expect(forecastLine(budget({ per_day: 0, runs_out_at: null }))).toBe('Nothing spent lately - they last until the reset on Oct 1.')
+  })
+})
+
+describe('the phone’s own voice', () => {
+  it('reads back what a sentence’s address asks to be said, so the phone can say it', () => {
+    const url = speechUrl('en', 'Let’s go & see.', 'slow')
+    expect(spokenOf(url)).toEqual({ language: 'en', text: 'Let’s go & see.', tempo: 'slow' })
+    expect(spokenOf(speechUrl('ru', 'Пойдём.', 'normal'))?.tempo).toBe('normal')
+  })
+
+  it('says nothing for an address that is not a sentence', () => {
+    expect(spokenOf('/api/lessons/3/audio')).toBeNull()
+    expect(spokenOf('blob:http://localhost/123')).toBeNull()
+    expect(spokenOf('/api/speech?language=en')).toBeNull()
   })
 })

@@ -45,16 +45,59 @@ export function urlOf(side: Side, tempo: Tempo): string | null {
   return side.speakable ? speechUrl(side.language, side.text, tempo) : null
 }
 
+/** What a sentence's URL asks to be said: its text, language and tempo. `null` for any other URL. */
+export function spokenOf(url: string): { language: string; text: string; tempo: Tempo } | null {
+  const at = new URL(url, 'http://tutor.invalid')
+  if (at.pathname !== '/api/speech') return null
+  const language = at.searchParams.get('language')
+  const text = at.searchParams.get('text')
+  if (!language || !text) return null
+  return { language, text, tempo: at.searchParams.get('tempo') === 'slow' ? 'slow' : 'normal' }
+}
+
+/** The phone's own speech, where the browser has it. */
+function phoneVoice(): SpeechSynthesis | null {
+  return typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined' ? null : speechSynthesis
+}
+
+/**
+ * Says a sentence with the phone's own voice: the last stand-in, for when
+ * the tutor's voices cannot be had - the stand out of reach and the sound
+ * never kept, or no voice there answering. Plainer than either of the
+ * tutor's, and better than a card that says nothing. Resolves whether it
+ * was said.
+ */
+function sayOnPhone(url: string): Promise<boolean> {
+  const said = spokenOf(url)
+  const synth = phoneVoice()
+  if (!said || !synth) return Promise.resolve(false)
+  return new Promise((resolve) => {
+    const utterance = new SpeechSynthesisUtterance(said.text)
+    utterance.lang = said.language
+    const language = said.language.toLowerCase()
+    const voice = synth.getVoices().find((each) => each.lang.toLowerCase().split(/[-_]/)[0] === language)
+    if (voice) utterance.voice = voice
+    utterance.rate = said.tempo === 'slow' ? 0.8 : 1
+    utterance.onend = () => resolve(true)
+    utterance.onerror = () => resolve(false)
+    synth.cancel()
+    synth.speak(utterance)
+  })
+}
+
 /**
  * One player for the whole app.
  *
  * A single audio element, so a new sentence stops the one before instead of
  * talking over it, and so a phone that allowed sound once keeps allowing it.
+ * A sentence the tutor cannot give is said by the phone's own voice, when
+ * the phone has one.
  */
 class Player {
   private readonly audio = typeof Audio === 'undefined' ? null : new Audio()
   private current: string | null = null
   private failed = new Set<string>()
+  private byPhone = new Set<string>()
   private listeners = new Set<() => void>()
   private sequence = 0
 
@@ -66,8 +109,11 @@ class Player {
   /** What is playing now, by URL. */
   playing = () => this.current
 
-  /** Whether a URL could not be played - no voice, or the engine failed. */
+  /** Whether a URL could not be played - no voice, or the engine failed - nor said by the phone. */
   hasFailed = (url: string) => this.failed.has(url)
+
+  /** Whether a URL was last said by the phone's own voice, the tutor's being out of reach. */
+  saidByPhone = (url: string) => this.byPhone.has(url)
 
   private set(current: string | null) {
     this.current = current
@@ -84,11 +130,17 @@ class Player {
     this.finish?.()
     const ticket = ++this.sequence
     audio.pause()
+    phoneVoice()?.cancel()
     audio.src = url
     this.failed.delete(url)
+    this.byPhone.delete(url)
     this.set(url)
     return new Promise((resolve) => {
+      let settled = false
+      let fell = false
       const done = (failed: boolean) => {
+        if (settled) return
+        settled = true
         // Recorded before anyone is told, so a listener woken below already
         // sees the failure.
         if (failed) this.failed.add(url)
@@ -100,10 +152,26 @@ class Player {
         }
         resolve()
       }
-      this.finish = () => done(false)
+      // The element refused the sound - out of reach, or no voice: the
+      // phone says it, if it can.
+      const fallBack = () => {
+        if (fell) return
+        fell = true
+        audio.onended = null
+        audio.onerror = null
+        if (this.sequence !== ticket) return done(true)
+        void sayOnPhone(url).then((spoken) => {
+          if (spoken && !settled) this.byPhone.add(url)
+          done(!spoken)
+        })
+      }
+      this.finish = () => {
+        if (fell) phoneVoice()?.cancel()
+        done(false)
+      }
       audio.onended = () => done(false)
-      audio.onerror = () => done(true)
-      audio.play().catch(() => done(true))
+      audio.onerror = fallBack
+      audio.play().catch(fallBack)
     })
   }
 
@@ -127,6 +195,7 @@ class Player {
     this.finish?.()
     this.finish = null
     this.audio?.pause()
+    phoneVoice()?.cancel()
     this.set(null)
   }
 }

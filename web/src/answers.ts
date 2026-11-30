@@ -79,10 +79,11 @@ export function keyOf(card: CardRef): string {
 }
 
 /**
- * A phrase heard in a lesson, graded by the learner afterwards: held or
- * slipped. Taken at `at`, the moment it was heard - on a walk an hour ago,
- * not when the list was sent.
+ * A phrase heard in lesson `lesson`, graded by the learner afterwards: held
+ * or slipped. Taken at `at`, the moment it was heard - on a walk an hour
+ * ago, not when the list was sent. The lesson is named so the tutor knows it
+ * was graded, on whichever device.
  */
-export function answerByEar(card: CardRef, held: boolean, at: number): Promise<Outcome> {
-  return give('/heard', keyOf(card), { card, rating: held ? 'good' : 'again' }, at)
+export function answerByEar(card: CardRef, held: boolean, at: number, lesson: number): Promise<Outcome> {
+  return give('/heard', keyOf(card), { card, rating: held ? 'good' : 'again', lesson }, at)
 }

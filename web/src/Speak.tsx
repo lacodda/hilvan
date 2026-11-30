@@ -7,19 +7,20 @@ import { Button } from '@/components/ui/button'
  * Draws nothing when there is no sentence to say - a scaffold, a language
  * with no voice - rather than a button that does nothing. A sound that could
  * not be played shows a struck-out speaker, so a silent tap is never a
- * mystery.
+ * mystery; one the phone said in its own voice says so when pointed at.
  */
 export function Speak({ url, label, className = '' }: { url: string | null; label: string; className?: string }) {
   const playing = usePlaying()
   if (url === null) return null
   const now = playing === url
   const failed = !now && player.hasFailed(url)
+  const byPhone = !now && player.saidByPhone(url)
 
   return (
     <Button
       onClick={() => (now ? player.stop() : void player.play(url))}
       aria-label={now ? 'Stop' : label}
-      title={failed ? 'No voice answered for this sentence' : label}
+      title={failed ? 'No voice answered for this sentence' : byPhone ? 'Said by the phone’s own voice: the tutor’s was out of reach' : label}
       aria-pressed={now}
       variant="icon"
       size={null}

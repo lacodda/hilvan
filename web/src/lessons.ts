@@ -5,8 +5,8 @@
  * The file is downloaded whole and played from here, never streamed: a walk
  * leaves the home network within minutes, and a lesson half fetched is a
  * lesson that stops in the park. It lives in a cache of its own, apart from
- * the app's - a new version of the app does not throw a lesson away - and
- * only the latest is kept.
+ * the app's - a new version of the app does not throw a lesson away - and a
+ * lesson stays until it is done with: a week made ahead is taken whole.
  */
 
 import { lessonAudioUrl, lessonPath, type Lesson, type Stretch } from '@/api'
@@ -71,7 +71,10 @@ export interface Listened {
   at: number
   /** Each phrase heard to the end of an asking, with when, by this device's clock. */
   heard: Record<number, number>
-  /** Whether the learner has said how it went: then it is done with. */
+  /**
+   * Whether it is done with: a recall lesson graded, an echo lesson heard
+   * through. Then it is neither played nor offered again.
+   */
   graded: boolean
 }
 
@@ -123,36 +126,50 @@ export interface Kept {
 }
 
 /**
- * When the browser keeps no caches - a page over plain HTTP - the lesson is
+ * When the browser keeps no caches - a page over plain HTTP - lessons are
  * held in this page for as long as it is open.
  */
-let inPage: Kept | null = null
+const inPage = new Map<number, Kept>()
 
 const cachesHere = (): boolean => typeof caches !== 'undefined'
 
-/** Takes a lesson onto the device, file and all, and lets the one before it go. */
+/**
+ * Takes a lesson onto the device, file and all. Lessons done with here -
+ * graded, or an echo lesson heard through - are let go on the way: a week
+ * taken for a trip is seven files, and the phone keeps what is still to
+ * be heard.
+ */
 export async function keep(lesson: Lesson): Promise<Kept> {
   const response = await fetch(lessonAudioUrl(lesson.id), { credentials: 'same-origin' })
   if (!response.ok) throw new Error(`the lesson's file could not be fetched: the tutor answered ${response.status}`)
   const audio = await response.blob()
   const kept = { lesson, audio }
+  const done = (id: number) => id !== lesson.id && listened(id).graded
   if (!cachesHere()) {
-    inPage = kept
+    inPage.set(lesson.id, kept)
+    for (const id of [...inPage.keys()]) if (done(id)) inPage.delete(id)
     return kept
   }
   const cache = await caches.open(LESSONS)
   await cache.put(lessonAudioUrl(lesson.id), new Response(audio, { headers: { 'content-type': 'audio/mpeg' } }))
   await cache.put(describedAt(lesson.id), new Response(JSON.stringify(lesson), { headers: { 'content-type': 'application/json' } }))
-  const mine = new Set([new URL(lessonAudioUrl(lesson.id), location.href).href, new URL(describedAt(lesson.id), location.href).href])
   for (const request of await cache.keys()) {
-    if (!mine.has(request.url)) await cache.delete(request)
+    const id = idOf(request.url)
+    if (id !== null && done(id)) await cache.delete(request)
   }
   return kept
 }
 
-/** The lesson on the device, if there is one. */
-export async function kept(): Promise<Kept | null> {
-  if (!cachesHere()) return inPage
+/** The lesson a cached URL belongs to - its description or its file - if any. */
+function idOf(url: string): number | null {
+  const id = /^\/api\/lessons\/(\d+)(?:\/audio)?$/.exec(new URL(url).pathname)?.[1]
+  return id === undefined ? null : Number(id)
+}
+
+/** Every lesson on the device, the earliest day first. */
+export async function keptAll(): Promise<Kept[]> {
+  if (!cachesHere()) return [...inPage.values()].sort(byDay)
+  const all: Kept[] = []
   try {
     const cache = await caches.open(LESSONS)
     for (const request of await cache.keys()) {
@@ -161,12 +178,52 @@ export async function kept(): Promise<Kept | null> {
       if (id === undefined) continue
       const [described, audio] = await Promise.all([cache.match(request), cache.match(lessonAudioUrl(Number(id)))])
       if (!described || !audio) continue
-      return { lesson: (await described.json()) as Lesson, audio: await audio.blob() }
+      all.push({ lesson: (await described.json()) as Lesson, audio: await audio.blob() })
     }
   } catch {
     // A cache that cannot be read holds nothing to play.
   }
-  return null
+  return all.sort(byDay)
+}
+
+const byDay = (a: Kept, b: Kept): number => a.lesson.day.localeCompare(b.lesson.day) || a.lesson.id - b.lesson.id
+
+/** The tutor's day now: the schedule's, which turns at midnight UTC. */
+export function tutorDay(now: Date = new Date()): string {
+  return now.toISOString().slice(0, 10)
+}
+
+/**
+ * The lesson to play when the learner has not picked one: of those on the
+ * device and not done with, today's - the latest made - else the earliest
+ * left from a day gone. A lesson for a day still to come waits for its day,
+ * or for the learner to pick it.
+ */
+export function toPlay(kept: readonly Kept[], today: string, done: (id: number) => boolean): Kept | null {
+  const open = kept.filter((each) => !done(each.lesson.id))
+  const todays = open.filter((each) => each.lesson.day === today)
+  if (todays.length > 0) return todays.reduce((latest, each) => (each.lesson.id > latest.lesson.id ? each : latest))
+  return open.find((each) => each.lesson.day < today) ?? null
+}
+
+/** A lesson's day as a person says it, from the tutor's day `today`: "Today", "Tomorrow", "Thu 3 Dec". */
+export function dayLine(day: string, today: string): string {
+  const at = (iso: string) => Date.parse(`${iso}T00:00:00Z`)
+  const offset = Math.round((at(day) - at(today)) / 86_400_000)
+  if (offset === 0) return 'Today'
+  if (offset === 1) return 'Tomorrow'
+  if (offset === -1) return 'Yesterday'
+  return new Date(at(day)).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).replace(',', '')
+}
+
+/** What a kind of lesson is called on the screen. */
+export function kindLine(kind: Lesson['kind']): string {
+  return kind === 'recall' ? 'Answer aloud' : 'Say it after'
+}
+
+/** The name a lesson's file is saved and shared under. */
+export function fileName(lesson: Pick<Lesson, 'day' | 'kind'>): string {
+  return `hilvan-${lesson.day}-${lesson.kind}.mp3`
 }
 
 /** How long a lesson lasts, as a person says it: "24 min". */
