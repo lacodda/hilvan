@@ -1018,7 +1018,7 @@ Where the learner stood at a moment, beside where they stand now, counted the wa
 
 ## Audio lessons
 
-`GET /api/lessons`, `POST /api/lessons`, `GET /api/lessons/{id}`, `GET /api/lessons/{id}/audio` and `POST /api/heard` - a lesson asked for, followed, taken onto the phone and answered by ear - are described in [Audio lessons](/hilvan/reference/lessons/).
+`GET /api/lessons`, `POST /api/lessons`, `POST /api/lessons/week`, `GET /api/lessons/{id}`, `GET /api/lessons/{id}/audio` and `POST /api/heard` - a lesson asked for, a week made ahead, followed, taken onto the phone or saved as a file, and answered by ear - and the podcast feed (`POST /api/feed`, `DELETE /api/feed`, and the addresses under `/api/feed/{secret}`, which answer without a session) are described in [Audio lessons](/hilvan/reference/lessons/).
 
 ## Errors
 

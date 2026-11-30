@@ -137,7 +137,15 @@ If you answer the same card on two devices before either reaches the tutor, both
 
 Each phrase is asked the way Pimsleur's courses ask: you hear the meaning, answer aloud in the pause, hear the answer, say it after the native voice, and hear it once more. A phrase you have never met is heard first, slowly and then at speed, and comes back several times as the lesson goes on; one you know comes back once. What is due comes first, then what is new, then - for a long lesson - what is about to be forgotten. Pairs stay on the cards.
 
-At the end, or whenever you stop, **How did it go?** lists every phrase asked to the end: tap the ones that did not come, and the rest count as held. Those answers go to the schedule like any others - from the road too, at the moment you heard them - so a card heard on a walk is not asked again on the train. A lesson that the month's ElevenLabs credits cannot pay for is not made, and says how many it needs and how many are left. More in [Audio lessons](/hilvan/reference/lessons/).
+At the end, or whenever you stop, **How did it go?** lists every phrase asked to the end: tap the ones that did not come, and the rest count as held. Those answers go to the schedule like any others - from the road too, at the moment you heard them - so a card heard on a walk is not asked again on the train.
+
+**Say it after** is the other kind of lesson: only English, each phrase with room to say it after the voice, nothing asked and nothing to grade - for the mouth and the ear, on a day for that.
+
+Once you take lessons, you need not ask: the day's lesson is made as the day begins, and is waiting when you open **By ear** - for as long as you keep taking them; a week without one and it waits for you to ask again. Going away? **Make the week ahead** makes a lesson for each of the next seven days, each from the day it is for, and **Take them with you** puts all seven on the phone.
+
+A lesson can leave the app too. **Save the file** hands it over as an MP3 for a phone's folder or a player; **Share** sends it to another app. Or let a podcast app fetch them: **Make a podcast address** gives the address to subscribe to, and every lesson arrives as an episode, offline and with its chapters. Grade one heard there with **Heard it elsewhere**.
+
+When the month's ElevenLabs credits run out, the phrases they cannot pay for are said by the stand-in voice, and the lesson says how many. More in [Audio lessons](/hilvan/reference/lessons/).
 
 ## On the home screen
 

@@ -45,6 +45,10 @@ One sentence, spoken. A GET so the app can hand the URL straight to an `<audio>`
 
 A lesson says its lines through the same engines and the same cache: the teacher's lines by Piper, the native speaker's by the voice of the language being learnt. It is priced against the budget before a paid line is said. See [Audio lessons](/hilvan/reference/lessons/).
 
+## The stand-in voice
+
+When the paid voice cannot speak the language being learnt - out of credits, or not answering - Piper stands in for it, when Piper has a voice for the language: a sentence the paid voice fails on is said by Piper and cached under Piper's own key, so the native voice takes it back once it can. A lesson chooses the stand-in before it is made, for the phrases the month cannot pay for, and says how many it said ([the stand-in voice](/hilvan/reference/lessons/#the-stand-in-voice)). With no stand-in either, `GET /api/speech` answers `502` as before - and the app, when the tutor's voices cannot be had at all, says the sentence in the phone's own voice.
+
 ## `GET /api/voices`
 
 What the voices screen shows: each language with the voice it is spoken in and the voices it may be.
