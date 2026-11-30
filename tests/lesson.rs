@@ -293,7 +293,7 @@ async fn an_echo_lesson_asks_nothing_and_says_no_meaning() {
     let made = lesson::get(&pool, id).await.unwrap().unwrap();
     assert_eq!(made.state, State::Ready, "{:?}", made.error);
     assert_eq!(made.kind, Kind::Echo);
-    assert!(!made.phrases.is_empty());
+    assert_ne!(made.phrases.len(), 0, "an echo lesson of nothing");
     assert!(
         made.chapters.iter().all(|chapter| chapter.turn == hilvan_core::lesson::Turn::Heard),
         "nothing in an echo lesson is asked, so nothing is graded"
@@ -377,7 +377,7 @@ async fn a_week_is_made_ahead_each_day_from_the_queue_as_it_will_stand_and_the_r
     assert_eq!(answers_after, answers_before, "foreseeing the week answered on the record itself");
 
     // Asked again, the week is covered: nothing more is made.
-    assert!(lessons.make_week_now(&pool, &voices, 15, now()).await.unwrap().is_empty());
+    assert_eq!(lessons.make_week_now(&pool, &voices, 15, now()).await.unwrap(), Vec::<i64>::new());
 }
 
 #[tokio::test]
@@ -579,7 +579,7 @@ async fn a_podcast_app_reads_the_lessons_by_a_secret_address() {
     assert_eq!(beyond.status(), StatusCode::RANGE_NOT_SATISFIABLE);
 
     let chapters = body(app.clone().oneshot(get_request(&format!("{path}/lessons/{id}/chapters.json"))).await.unwrap()).await;
-    assert!(!chapters["chapters"].as_array().unwrap().is_empty());
+    assert_ne!(chapters["chapters"].as_array().unwrap().len(), 0, "an episode without chapters");
 
     for wrong in [
         "/api/feed/nope",
