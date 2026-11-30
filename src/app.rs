@@ -110,9 +110,11 @@ pub fn routes(state: AppState, web_dir: &Path) -> Router {
         .route("/picks/anki", get(anki_file))
         .route("/speech", get(speech))
         .route("/lessons", get(lessons).post(ask_for_lesson))
+        .route("/lessons/week", post(ask_for_week))
         .route("/lessons/{id}", get(lesson_one))
         .route("/lessons/{id}/audio", get(lesson_audio))
         .route("/heard", post(review_heard))
+        .route("/feed", post(open_feed).delete(close_feed))
         .route("/voices", get(voices_screen))
         .route("/voices/{language}", put(choose_voice))
         .route("/inventory", get(inventory_run).post(inventory_answer))
@@ -129,6 +131,10 @@ pub fn routes(state: AppState, web_dir: &Path) -> Router {
     let api = Router::new()
         .route("/health", get(health))
         .route("/session", get(session).post(log_in).delete(log_out))
+        // A podcast app cannot sign in: the secret in the address is its key.
+        .route("/feed/{token}", get(feed))
+        .route("/feed/{token}/lessons/{id}/audio.mp3", get(feed_audio))
+        .route("/feed/{token}/lessons/{id}/chapters.json", get(feed_chapters))
         .merge(study)
         .fallback(api_not_found)
         .with_state(state);
@@ -813,12 +819,19 @@ fn speak_failed(error: &SpeakError) -> Response {
 }
 
 /// What the lesson screen opens on: the length the learner likes, the
-/// lengths there are, and the lessons kept, the latest first.
+/// lengths there are, the lessons kept - the days ahead first - whether the
+/// day's lesson is made every morning, and the feed's address, when there
+/// is a feed.
 #[derive(Serialize)]
 struct LessonsScreen {
     minutes: u32,
     lengths: [u32; 3],
     lessons: Vec<lesson::Lesson>,
+    /// Whether tomorrow's lesson will be made as the day begins: lessons
+    /// were taken within the last week.
+    mornings: bool,
+    /// The podcast feed's path on the stand, secret and all.
+    feed: Option<String>,
 }
 
 async fn lessons(State(state): State<AppState>) -> Response {
@@ -828,6 +841,8 @@ async fn lessons(State(state): State<AppState>) -> Response {
             minutes,
             lengths: lesson::LENGTHS,
             lessons: lesson::list(&state.pool).await?,
+            mornings: lesson::morning::on(&state.pool, Utc::now()).await?,
+            feed: lesson::feed::token(&state.pool).await?.as_deref().map(lesson::feed::path),
         })
     };
     match read.await {
@@ -839,20 +854,54 @@ async fn lessons(State(state): State<AppState>) -> Response {
 #[derive(Deserialize)]
 struct LessonAsked {
     minutes: u32,
+    #[serde(default)]
+    kind: lesson::Kind,
 }
 
 /// Asks for a lesson. It is made in the background, so the answer is 202
 /// and the lesson as it starts; the app follows it by its id.
 async fn ask_for_lesson(State(state): State<AppState>, Json(asked): Json<LessonAsked>) -> Response {
-    let id = match state.lessons.ask(&state.pool, &state.voices, asked.minutes, Utc::now()).await {
+    let id = match state.lessons.ask(&state.pool, &state.voices, asked.kind, asked.minutes, Utc::now()).await {
         Ok(id) => id,
-        Err(error @ AskError::Length(_)) => return (StatusCode::UNPROCESSABLE_ENTITY, Json(json!({ "error": error.to_string() }))).into_response(),
-        Err(AskError::Internal(error)) => return failed("the lesson could not be started", &error),
+        Err(error) => return ask_failed(error),
     };
     match lesson::get(&state.pool, id).await {
         Ok(Some(lesson)) => (StatusCode::ACCEPTED, Json(lesson)).into_response(),
         Ok(None) => (StatusCode::NOT_FOUND, Json(json!({ "error": "the lesson is gone" }))).into_response(),
         Err(error) => failed("the lesson could not be read", &error),
+    }
+}
+
+#[derive(Deserialize)]
+struct WeekAsked {
+    minutes: u32,
+}
+
+/// Asks for the week ahead: a lesson for every day of it that has none,
+/// made one after another in the background. The answer is 202 and the
+/// lessons written down, to follow.
+async fn ask_for_week(State(state): State<AppState>, Json(asked): Json<WeekAsked>) -> Response {
+    let ids = match state.lessons.ask_week(&state.pool, &state.voices, asked.minutes, Utc::now()).await {
+        Ok(ids) => ids,
+        Err(error) => return ask_failed(error),
+    };
+    let read = async {
+        let mut lessons = Vec::new();
+        for id in ids {
+            lessons.extend(lesson::get(&state.pool, id).await?);
+        }
+        anyhow::Ok(lessons)
+    };
+    match read.await {
+        Ok(lessons) => (StatusCode::ACCEPTED, Json(json!({ "lessons": lessons }))).into_response(),
+        Err(error) => failed("the lessons could not be read", &error),
+    }
+}
+
+fn ask_failed(error: AskError) -> Response {
+    match error {
+        error @ AskError::Length(_) => (StatusCode::UNPROCESSABLE_ENTITY, Json(json!({ "error": error.to_string() }))).into_response(),
+        AskError::Internal(error) => failed("the lesson could not be started", &error),
     }
 }
 
@@ -864,20 +913,42 @@ async fn lesson_one(State(state): State<AppState>, UrlPath(id): UrlPath<i64>) ->
     }
 }
 
+#[derive(Deserialize)]
+struct AudioAsked {
+    /// Handed over as a file to save - into a phone's folder, onto a
+    /// player - rather than played.
+    #[serde(default)]
+    download: bool,
+}
+
 /// A lesson's file. It never changes once made, so the browser may keep it
-/// for good; the app downloads it whole and plays it from the device.
-async fn lesson_audio(State(state): State<AppState>, UrlPath(id): UrlPath<i64>) -> Response {
-    match lesson::audio(&state.pool, id).await {
-        Ok(Some(bytes)) => (
-            [
-                (header::CONTENT_TYPE, "audio/mpeg".to_string()),
-                (header::ETAG, format!("\"lesson-{id}\"")),
-                (header::CACHE_CONTROL, "private, max-age=31536000, immutable".to_string()),
-                (header::CONTENT_DISPOSITION, format!("inline; filename=\"hilvan-lesson-{id}.mp3\"")),
-            ],
-            bytes,
-        )
-            .into_response(),
+/// for good; the app downloads it whole and plays it from the device, or
+/// hands it over as a file named by its day and kind.
+async fn lesson_audio(State(state): State<AppState>, UrlPath(id): UrlPath<i64>, Query(asked): Query<AudioAsked>, headers: HeaderMap) -> Response {
+    let found = async {
+        let Some(found) = lesson::get(&state.pool, id).await? else {
+            return anyhow::Ok(None);
+        };
+        Ok(lesson::audio(&state.pool, id).await?.map(|bytes| (found, bytes)))
+    };
+    match found.await {
+        Ok(Some((found, bytes))) => {
+            if let Err(error) = lesson::morning::taken(&state.pool, Utc::now()).await {
+                tracing::warn!(error = format!("{error:#}"), "a lesson taken could not be recorded");
+            }
+            let name = format!("hilvan-{}-{}.mp3", found.day.format("%Y-%m-%d"), found.kind.as_str());
+            let disposition = if asked.download { "attachment" } else { "inline" };
+            ranged(
+                bytes,
+                &headers,
+                [
+                    (header::CONTENT_TYPE, "audio/mpeg".to_string()),
+                    (header::ETAG, format!("\"lesson-{id}\"")),
+                    (header::CACHE_CONTROL, "private, max-age=31536000, immutable".to_string()),
+                    (header::CONTENT_DISPOSITION, format!("{disposition}; filename=\"{name}\"")),
+                ],
+            )
+        }
         Ok(None) => (
             StatusCode::NOT_FOUND,
             Json(json!({ "error": format!("lesson {id} has no sound: it is not ready, or it is gone") })),
@@ -887,10 +958,162 @@ async fn lesson_audio(State(state): State<AppState>, UrlPath(id): UrlPath<i64>) 
     }
 }
 
+/// A file answered whole, or the one range of it asked for: a podcast app,
+/// and Safari playing audio, fetch a file by ranges and refuse one that
+/// cannot be.
+fn ranged(bytes: Vec<u8>, headers: &HeaderMap, fixed: [(header::HeaderName, String); 4]) -> Response {
+    let total = bytes.len();
+    let asked = headers.get(header::RANGE).and_then(|value| value.to_str().ok());
+    let Some(asked) = asked else {
+        let mut response = (fixed, bytes).into_response();
+        response.headers_mut().insert(header::ACCEPT_RANGES, header::HeaderValue::from_static("bytes"));
+        return response;
+    };
+    match byte_range(asked, total) {
+        Some((start, end)) => {
+            let mut response = (StatusCode::PARTIAL_CONTENT, fixed, bytes[start..=end].to_vec()).into_response();
+            let range = format!("bytes {start}-{end}/{total}");
+            if let Ok(value) = header::HeaderValue::from_str(&range) {
+                response.headers_mut().insert(header::CONTENT_RANGE, value);
+            }
+            response.headers_mut().insert(header::ACCEPT_RANGES, header::HeaderValue::from_static("bytes"));
+            response
+        }
+        None => {
+            let mut response = StatusCode::RANGE_NOT_SATISFIABLE.into_response();
+            if let Ok(value) = header::HeaderValue::from_str(&format!("bytes */{total}")) {
+                response.headers_mut().insert(header::CONTENT_RANGE, value);
+            }
+            response
+        }
+    }
+}
+
+/// The first and last byte of a single `bytes=` range over `total` bytes:
+/// `a-b`, `a-` or the last `-n`. `None` for anything else, or a range
+/// outside the file.
+fn byte_range(asked: &str, total: usize) -> Option<(usize, usize)> {
+    let spec = asked.trim().strip_prefix("bytes=")?;
+    if spec.contains(',') || total == 0 {
+        return None;
+    }
+    let (start, end) = spec.split_once('-')?;
+    let (start, end) = match (start.trim(), end.trim()) {
+        ("", suffix) => {
+            let suffix: usize = suffix.parse().ok()?;
+            if suffix == 0 {
+                return None;
+            }
+            (total.saturating_sub(suffix), total - 1)
+        }
+        (start, "") => (start.parse().ok()?, total - 1),
+        (start, end) => (start.parse().ok()?, end.parse::<usize>().ok()?.min(total - 1)),
+    };
+    (start <= end && start < total).then_some((start, end))
+}
+
 async fn review_heard(State(state): State<AppState>, Json(sent): Json<Sent<Heard>>) -> Response {
+    let (lesson_id, at) = (sent.answer.lesson, sent.answered_at.min(Utc::now()));
     match study::review_heard(&state.pool, sent, Utc::now()).await {
-        Ok(reviewed) => Json(reviewed).into_response(),
+        Ok(reviewed) => {
+            if let Some(id) = lesson_id
+                && let Err(error) = lesson::graded(&state.pool, id, at).await
+            {
+                tracing::warn!(lesson = id, error = format!("{error:#}"), "a lesson graded could not be recorded");
+            }
+            Json(reviewed).into_response()
+        }
         Err(error) => answer_failed(error),
+    }
+}
+
+/// Opens the podcast feed at a new address, retiring the old one; the
+/// answer is the new path.
+async fn open_feed(State(state): State<AppState>) -> Response {
+    match lesson::feed::open(&state.pool).await {
+        Ok(token) => Json(json!({ "feed": lesson::feed::path(&token) })).into_response(),
+        Err(error) => failed("the feed could not be opened", &error),
+    }
+}
+
+async fn close_feed(State(state): State<AppState>) -> Response {
+    match lesson::feed::close(&state.pool).await {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(error) => failed("the feed could not be closed", &error),
+    }
+}
+
+/// The stand as the asker reached it - behind a proxy, as the proxy says -
+/// for the addresses inside a feed, which a podcast app reads elsewhere.
+fn reached_at(headers: &HeaderMap) -> String {
+    let header = |name: &str| {
+        headers
+            .get(name)
+            .and_then(|value| value.to_str().ok())
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+    };
+    let scheme = header("x-forwarded-proto").and_then(|value| value.split(',').next()).unwrap_or("http");
+    let host = header("x-forwarded-host").or_else(|| header("host")).unwrap_or("localhost");
+    format!("{}://{}", scheme.trim(), host.split(',').next().unwrap_or(host).trim())
+}
+
+/// A wrong secret looks like nothing at all.
+fn no_feed() -> Response {
+    (StatusCode::NOT_FOUND, Json(json!({ "error": "there is nothing here" }))).into_response()
+}
+
+async fn admitted(state: &AppState, token: &str) -> Result<bool, Response> {
+    lesson::feed::admits(&state.pool, token)
+        .await
+        .map_err(|error| failed("the feed could not be read", &error))
+}
+
+/// The podcast feed: every ready lesson an episode.
+async fn feed(State(state): State<AppState>, UrlPath(token): UrlPath<String>, headers: HeaderMap) -> Response {
+    match admitted(&state, &token).await {
+        Ok(true) => {}
+        Ok(false) => return no_feed(),
+        Err(response) => return response,
+    }
+    let read = async { anyhow::Ok((lesson::list(&state.pool).await?, lesson::feed::sizes(&state.pool).await?)) };
+    match read.await {
+        Ok((lessons, sizes)) => (
+            [
+                (header::CONTENT_TYPE, "application/rss+xml; charset=utf-8"),
+                (header::CACHE_CONTROL, "private, no-cache"),
+            ],
+            lesson::feed::rss(&lessons, &sizes, &reached_at(&headers), &token),
+        )
+            .into_response(),
+        Err(error) => failed("the feed could not be read", &error),
+    }
+}
+
+/// An episode's file, by the feed's secret.
+async fn feed_audio(State(state): State<AppState>, UrlPath((token, id)): UrlPath<(String, i64)>, headers: HeaderMap) -> Response {
+    match admitted(&state, &token).await {
+        Ok(true) => lesson_audio(State(state), UrlPath(id), Query(AudioAsked { download: false }), headers).await,
+        Ok(false) => no_feed(),
+        Err(response) => response,
+    }
+}
+
+/// An episode's chapters, by the feed's secret.
+async fn feed_chapters(State(state): State<AppState>, UrlPath((token, id)): UrlPath<(String, i64)>) -> Response {
+    match admitted(&state, &token).await {
+        Ok(true) => {}
+        Ok(false) => return no_feed(),
+        Err(response) => return response,
+    }
+    match lesson::get(&state.pool, id).await {
+        Ok(Some(found)) if found.state == lesson::State::Ready => (
+            [(header::CONTENT_TYPE, "application/json+chapters")],
+            lesson::feed::chapters(&found).to_string(),
+        )
+            .into_response(),
+        Ok(_) => no_feed(),
+        Err(error) => failed("the lesson could not be read", &error),
     }
 }
 

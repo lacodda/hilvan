@@ -144,7 +144,9 @@ fn layout<S: BuildHasher>(parts: &[Part], lines: &HashMap<Line, Decoded, S>) -> 
 /// chapter, in milliseconds.
 fn ffmetadata(title: &str, marks: &[Mark]) -> String {
     use std::fmt::Write as _;
-    let mut out = format!(";FFMETADATA1\ntitle={}\nartist=hilvan\n", escape(title));
+    // An album and a genre, so a player handed the file - copied into a
+    // phone's folder, or fetched by a podcast app - shelves it with the rest.
+    let mut out = format!(";FFMETADATA1\ntitle={}\nartist=hilvan\nalbum=hilvan lessons\ngenre=Speech\n", escape(title));
     for mark in marks {
         let _ = write!(
             out,

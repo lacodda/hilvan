@@ -140,7 +140,10 @@ async fn serve(config: &config::Config) -> Result<()> {
         Ok(abandoned) => tracing::info!(abandoned, "lessons left half made are marked failed"),
         Err(error) => tracing::warn!(error = format!("{error:#}"), "lessons left half made could not be marked failed"),
     }
-    if !hilvan::lesson::splice::available(&config.ffmpeg).await {
+    if hilvan::lesson::splice::available(&config.ffmpeg).await {
+        // The day's lesson, made as each day begins while lessons are taken.
+        state.lessons.clone().keep_mornings(state.pool.clone(), state.voices.clone());
+    } else {
         tracing::warn!(ffmpeg = %config.ffmpeg.display(), "ffmpeg does not answer: audio lessons cannot be made; set HILVAN_FFMPEG");
     }
     // The texts are read once while the server already answers: a library

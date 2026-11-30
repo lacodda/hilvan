@@ -1094,11 +1094,16 @@ impl CardRef {
 }
 
 /// What the learner sends back after a lesson, one phrase at a time: the
-/// card it was, and how it went - held, or slipped.
+/// card it was, how it went - held, or slipped - and the lesson it was
+/// heard in, when the device knows.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Heard {
     pub card: CardRef,
     pub rating: Rating,
+    /// The lesson, by id: it is graded once its first answer arrives. Not
+    /// read here - the card is what the answer moves.
+    #[serde(default)]
+    pub lesson: Option<i64>,
 }
 
 /// Records an answer heard in an audio lesson and reschedules its card.
