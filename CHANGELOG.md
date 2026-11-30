@@ -8,6 +8,27 @@ last release, which follow [Conventional Commits](https://www.conventionalcommit
 $ git cliff --unreleased --tag vX.Y.Z --prepend CHANGELOG.md
 ```
 
+## [0.13.0] - 2026-11-30
+
+### Bug Fixes
+- Keep the reader's foot above a phone's home indicator
+- Satisfy clippy pedantic in the lesson and feed code
+
+### Dependencies
+- Update the stack
+
+### Documentation
+- Explain the day's lesson, the week ahead, the feed and the stand-in
+
+### Features
+- Plan an echo lesson, said after the voice and never graded
+- Let Piper stand in when the paid voice cannot speak
+- Make lessons each morning and a week ahead, with a feed
+- Take the week, echo lessons and the feed; let the phone speak
+
+### Testing
+- Assert lengths, not emptiness, as clippy 1.100 asks
+
 ## [0.12.0] - 2026-11-21
 
 ### Breaking Changes
