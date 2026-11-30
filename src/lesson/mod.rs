@@ -762,14 +762,14 @@ async fn cast_lines(pool: &SqlitePool, voices: &Voices, chosen: &Chosen, offered
             let mut standing_in = HashSet::new();
             for item in &chosen.plan.items {
                 let lines = speaker_lines(*item);
-                let cost: i64 = lines
+                let price: i64 = lines
                     .iter()
                     .filter(|line| !priced.contains(*line))
                     .filter_map(|line| chosen.quotes.get(line))
                     .map(|quote| quote.credits)
                     .sum();
-                if cost <= room {
-                    room -= cost;
+                if price <= room {
+                    room -= price;
                     priced.extend(lines);
                 } else {
                     standing_in.extend(lines);

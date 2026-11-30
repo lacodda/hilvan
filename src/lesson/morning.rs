@@ -29,7 +29,7 @@ pub const HABIT_DAYS: i64 = 7;
 
 /// How long after midnight the day's lesson is made: past the turn of the
 /// day, so the queue it is made of is the new day's.
-const AFTER_MIDNIGHT: StdDuration = StdDuration::from_secs(5 * 60);
+const AFTER_MIDNIGHT: StdDuration = StdDuration::from_mins(5);
 
 /// How long after the server starts it looks for the day's lesson: the
 /// voices are containers of their own, and come up alongside it.
@@ -152,7 +152,7 @@ impl Lessons {
 
     /// Makes the day's lesson every morning, for as long as the server
     /// runs: shortly after it starts, then just after each midnight.
-    pub fn keep_mornings(self, pool: SqlitePool, voices: Voices) -> tokio::task::JoinHandle<()> {
+    pub fn keep_mornings(self, pool: SqlitePool, voices: Voices) {
         tokio::spawn(async move {
             tokio::time::sleep(AFTER_START).await;
             loop {
@@ -165,7 +165,7 @@ impl Lessons {
                 let wait = (next_morning(now) - Utc::now()).to_std().unwrap_or(AFTER_MIDNIGHT);
                 tokio::time::sleep(wait).await;
             }
-        })
+        });
     }
 }
 

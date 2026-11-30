@@ -12,6 +12,7 @@
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
+use std::hash::BuildHasher;
 
 use anyhow::{Context, Result};
 use serde_json::json;
@@ -101,7 +102,7 @@ pub async fn sizes(pool: &SqlitePool) -> Result<HashMap<i64, i64>> {
 /// its file and its chapters at addresses under `base` - the stand as the
 /// podcast app reached it.
 #[must_use]
-pub fn rss(lessons: &[Lesson], sizes: &HashMap<i64, i64>, base: &str, token: &str) -> String {
+pub fn rss<S: BuildHasher>(lessons: &[Lesson], sizes: &HashMap<i64, i64, S>, base: &str, token: &str) -> String {
     let at = format!("{base}{}", path(token));
     let mut out = String::from(concat!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n",

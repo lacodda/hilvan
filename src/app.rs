@@ -969,23 +969,20 @@ fn ranged(bytes: Vec<u8>, headers: &HeaderMap, fixed: [(header::HeaderName, Stri
         response.headers_mut().insert(header::ACCEPT_RANGES, header::HeaderValue::from_static("bytes"));
         return response;
     };
-    match byte_range(asked, total) {
-        Some((start, end)) => {
-            let mut response = (StatusCode::PARTIAL_CONTENT, fixed, bytes[start..=end].to_vec()).into_response();
-            let range = format!("bytes {start}-{end}/{total}");
-            if let Ok(value) = header::HeaderValue::from_str(&range) {
-                response.headers_mut().insert(header::CONTENT_RANGE, value);
-            }
-            response.headers_mut().insert(header::ACCEPT_RANGES, header::HeaderValue::from_static("bytes"));
-            response
+    if let Some((start, end)) = byte_range(asked, total) {
+        let mut response = (StatusCode::PARTIAL_CONTENT, fixed, bytes[start..=end].to_vec()).into_response();
+        let range = format!("bytes {start}-{end}/{total}");
+        if let Ok(value) = header::HeaderValue::from_str(&range) {
+            response.headers_mut().insert(header::CONTENT_RANGE, value);
         }
-        None => {
-            let mut response = StatusCode::RANGE_NOT_SATISFIABLE.into_response();
-            if let Ok(value) = header::HeaderValue::from_str(&format!("bytes */{total}")) {
-                response.headers_mut().insert(header::CONTENT_RANGE, value);
-            }
-            response
+        response.headers_mut().insert(header::ACCEPT_RANGES, header::HeaderValue::from_static("bytes"));
+        response
+    } else {
+        let mut response = StatusCode::RANGE_NOT_SATISFIABLE.into_response();
+        if let Ok(value) = header::HeaderValue::from_str(&format!("bytes */{total}")) {
+            response.headers_mut().insert(header::CONTENT_RANGE, value);
         }
+        response
     }
 }
 
@@ -1063,18 +1060,21 @@ fn no_feed() -> Response {
     (StatusCode::NOT_FOUND, Json(json!({ "error": "there is nothing here" }))).into_response()
 }
 
-async fn admitted(state: &AppState, token: &str) -> Result<bool, Response> {
-    lesson::feed::admits(&state.pool, token)
-        .await
-        .map_err(|error| failed("the feed could not be read", &error))
+/// What a feed's address is answered with when it is not let in: nothing
+/// at all for a wrong secret, a failure when the secret cannot be read.
+/// `None` lets it in.
+async fn kept_out(state: &AppState, token: &str) -> Option<Response> {
+    match lesson::feed::admits(&state.pool, token).await {
+        Ok(true) => None,
+        Ok(false) => Some(no_feed()),
+        Err(error) => Some(failed("the feed could not be read", &error)),
+    }
 }
 
 /// The podcast feed: every ready lesson an episode.
 async fn feed(State(state): State<AppState>, UrlPath(token): UrlPath<String>, headers: HeaderMap) -> Response {
-    match admitted(&state, &token).await {
-        Ok(true) => {}
-        Ok(false) => return no_feed(),
-        Err(response) => return response,
+    if let Some(response) = kept_out(&state, &token).await {
+        return response;
     }
     let read = async { anyhow::Ok((lesson::list(&state.pool).await?, lesson::feed::sizes(&state.pool).await?)) };
     match read.await {
@@ -1092,19 +1092,16 @@ async fn feed(State(state): State<AppState>, UrlPath(token): UrlPath<String>, he
 
 /// An episode's file, by the feed's secret.
 async fn feed_audio(State(state): State<AppState>, UrlPath((token, id)): UrlPath<(String, i64)>, headers: HeaderMap) -> Response {
-    match admitted(&state, &token).await {
-        Ok(true) => lesson_audio(State(state), UrlPath(id), Query(AudioAsked { download: false }), headers).await,
-        Ok(false) => no_feed(),
-        Err(response) => response,
+    match kept_out(&state, &token).await {
+        Some(response) => response,
+        None => lesson_audio(State(state), UrlPath(id), Query(AudioAsked { download: false }), headers).await,
     }
 }
 
 /// An episode's chapters, by the feed's secret.
 async fn feed_chapters(State(state): State<AppState>, UrlPath((token, id)): UrlPath<(String, i64)>) -> Response {
-    match admitted(&state, &token).await {
-        Ok(true) => {}
-        Ok(false) => return no_feed(),
-        Err(response) => return response,
+    if let Some(response) = kept_out(&state, &token).await {
+        return response;
     }
     match lesson::get(&state.pool, id).await {
         Ok(Some(found)) if found.state == lesson::State::Ready => (
