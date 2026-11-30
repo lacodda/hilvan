@@ -9,6 +9,11 @@
 //! learner has never met is heard first - its meaning, the phrase slowly,
 //! the phrase at speed - and is asked more often than one already met.
 //!
+//! An echo lesson is the other way to hear the same phrases: only the
+//! language being learnt, each phrase said and then room to say it after
+//! the voice, twice, coming back at the same intervals. Nothing is asked,
+//! so nothing in it is graded: it trains the mouth and the ear, not recall.
+//!
 //! This is the plan only: which lines are said, by whom, in what order, with
 //! how much silence between them, and where each phrase starts. How long a
 //! line lasts comes from its sound, which the caller has; the server turns
@@ -85,6 +90,40 @@ impl Line {
     }
 }
 
+/// What kind of lesson a plan is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    /// Pimsleur's: a question, a pause to answer aloud in, the answer, and
+    /// room to say it again. What is asked is graded afterwards.
+    #[default]
+    Recall,
+    /// The phrase in the language being learnt and room to say it after the
+    /// voice, twice; no meaning, no question, no grade.
+    Echo,
+}
+
+impl Kind {
+    /// The word stored in the database and sent to the app.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Recall => "recall",
+            Self::Echo => "echo",
+        }
+    }
+
+    /// Reads a kind back from its word.
+    #[must_use]
+    pub fn parse(word: &str) -> Option<Self> {
+        match word {
+            "recall" => Some(Self::Recall),
+            "echo" => Some(Self::Echo),
+            _ => None,
+        }
+    }
+}
+
 /// Which side of a phrase the lesson asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -111,18 +150,37 @@ pub struct Item {
 }
 
 impl Item {
-    /// Every line this phrase can be heard in, each once: what has to be
-    /// said before it can be in a lesson.
+    /// Every line this phrase can be heard in, in a lesson of this kind,
+    /// each once: what has to be said before it can be in one.
     #[must_use]
-    pub fn lines(&self) -> Vec<Line> {
-        let mut lines = vec![Line::teacher(&self.native), Line::speaker(&self.target, false)];
+    pub fn lines(&self, kind: Kind) -> Vec<Line> {
+        let mut lines = match kind {
+            Kind::Recall => vec![Line::teacher(&self.native), Line::speaker(&self.target, false)],
+            Kind::Echo => vec![Line::speaker(&self.target, false)],
+        };
         if self.fresh {
             lines.push(Line::speaker(&self.target, true));
-            if let Some(lead) = &self.lead {
+            if let (Kind::Recall, Some(lead)) = (kind, &self.lead) {
                 lines.push(Line::teacher(lead));
             }
         }
         lines
+    }
+
+    /// One stretch of an echo lesson: the phrase and room to say it after
+    /// the voice, then the phrase again and room again. The first time a
+    /// fresh phrase is heard it starts slowly, so every sound is caught.
+    fn echoed(&self, slow_first: bool, length: &impl Fn(&Line) -> Option<i64>) -> Option<Vec<Part>> {
+        let normal = Line::speaker(&self.target, false);
+        let normal_ms = length(&normal)?;
+        let first = Line::speaker(&self.target, slow_first);
+        let first_ms = length(&first)?;
+        Some(vec![
+            Part::say(first),
+            Part::Silence { ms: echo_for(first_ms) },
+            Part::say(normal),
+            Part::Silence { ms: echo_for(normal_ms) },
+        ])
     }
 
     /// The first hearing of a fresh phrase: its lead, its meaning, the
@@ -211,7 +269,8 @@ impl Part {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Turn {
-    /// A fresh phrase, heard for the first time and not yet asked.
+    /// The phrase heard and not asked: a fresh phrase the first time, and
+    /// every stretch of an echo lesson.
     Heard,
     /// The phrase asked.
     Asked,
@@ -254,14 +313,25 @@ struct Costed {
 }
 
 impl Costed {
-    fn of(index: usize, item: &Item, length: &impl Fn(&Line) -> Option<i64>) -> Option<Self> {
-        let asked = item.asked(length)?;
+    fn of(index: usize, item: &Item, kind: Kind, length: &impl Fn(&Line) -> Option<i64>) -> Option<Self> {
         let mut turns = Vec::new();
-        if item.fresh {
-            turns.push((Turn::Heard, item.heard(length)?));
+        match kind {
+            Kind::Recall => {
+                let asked = item.asked(length)?;
+                if item.fresh {
+                    turns.push((Turn::Heard, item.heard(length)?));
+                }
+                let asks = if item.fresh { item.recalls().len() } else { 1 + item.recalls().len() };
+                turns.extend(std::iter::repeat_n((Turn::Asked, asked), asks));
+            }
+            Kind::Echo => {
+                // Heard as often as a recall lesson would ask it, at the
+                // same intervals: the first time, and once for each recall.
+                turns.push((Turn::Heard, item.echoed(item.fresh, length)?));
+                let again = item.echoed(false, length)?;
+                turns.extend(std::iter::repeat_n((Turn::Heard, again), item.recalls().len()));
+            }
         }
-        let asks = if item.fresh { item.recalls().len() } else { 1 + item.recalls().len() };
-        turns.extend(std::iter::repeat_n((Turn::Asked, asked), asks));
         let turns = turns
             .into_iter()
             .map(|(turn, parts)| {
@@ -301,8 +371,9 @@ struct Waiting {
     phrase: usize,
 }
 
-/// Plans a lesson of at most `length_ms` from the phrases offered, in the
-/// order offered: the schedule's order, with what is due first.
+/// Plans a lesson of `kind`, at most `length_ms` long, from the phrases
+/// offered, in the order offered: the schedule's order, with what is due
+/// first.
 ///
 /// A phrase comes in when the whole of it - every time it will be heard -
 /// still fits; one that does not is left for the cards, and a later, shorter
@@ -312,8 +383,12 @@ struct Waiting {
 /// phrase whose lines have no sound - `length` says `None` - cannot be said
 /// and is left out.
 #[must_use]
-pub fn plan(items: &[Item], length_ms: i64, length: impl Fn(&Line) -> Option<i64>) -> Plan {
-    let mut offered: VecDeque<Costed> = items.iter().enumerate().filter_map(|(index, item)| Costed::of(index, item, &length)).collect();
+pub fn plan(items: &[Item], kind: Kind, length_ms: i64, length: impl Fn(&Line) -> Option<i64>) -> Plan {
+    let mut offered: VecDeque<Costed> = items
+        .iter()
+        .enumerate()
+        .filter_map(|(index, item)| Costed::of(index, item, kind, &length))
+        .collect();
     let mut placed: Vec<(Costed, usize)> = Vec::new();
     let mut waiting: Vec<Waiting> = Vec::new();
     let mut committed = 0;
@@ -454,7 +529,7 @@ mod tests {
     #[test]
     fn a_phrase_is_asked_question_pause_answer_room_and_the_phrase_again() {
         let produce = item("I am at home.", false);
-        let plan = plan(std::slice::from_ref(&produce), 600_000, measured);
+        let plan = plan(std::slice::from_ref(&produce), Kind::Recall, 600_000, measured);
         let first = plan.chapters[0];
         assert_eq!(first.turn, Turn::Asked, "a phrase already met is asked at once");
         let parts = parts_of(&plan, &first);
@@ -487,7 +562,7 @@ mod tests {
     }
 
     fn plan_of(items: &[Item]) -> Plan {
-        plan(items, 3_600_000, measured)
+        plan(items, Kind::Recall, 3_600_000, measured)
     }
 
     #[test]
@@ -525,7 +600,7 @@ mod tests {
     fn a_phrase_comes_back_at_growing_intervals_that_are_kept_while_there_is_material() {
         let mut items = vec![item("Let's go.", true)];
         items.extend(many(80));
-        let plan = plan(&items, 1_500_000, measured);
+        let plan = plan(&items, Kind::Recall, 1_500_000, measured);
         let fresh: Vec<&Chapter> = plan.chapters.iter().filter(|chapter| chapter.item == 0).collect();
         assert_eq!(fresh.len(), 4);
         let gaps: Vec<i64> = fresh.windows(2).map(|pair| pair[1].start_ms - (pair[0].end_ms + GAP_MS)).collect();
@@ -551,7 +626,7 @@ mod tests {
         let items = many(200);
         for minutes in [15, 25, 40] {
             let length = minutes * 60_000;
-            let plan = plan(&items, length, measured);
+            let plan = plan(&items, Kind::Recall, length, measured);
             assert!(plan.length_ms <= length, "{minutes} minutes ran to {} ms", plan.length_ms);
             // Full but for less than one phrase's worth of room.
             assert!(plan.length_ms > length - 60_000, "{minutes} minutes held only {} ms", plan.length_ms);
@@ -563,7 +638,7 @@ mod tests {
     fn the_parts_add_up_to_the_length_and_the_chapters_follow_each_other() {
         let mut items = vec![item("Let's go.", true)];
         items.extend(many(30));
-        let plan = plan(&items, 900_000, measured);
+        let plan = plan(&items, Kind::Recall, 900_000, measured);
         let sum: i64 = plan
             .parts
             .iter()
@@ -599,15 +674,15 @@ mod tests {
     fn a_phrase_too_long_for_the_room_left_gives_way_to_a_shorter_one() {
         let long = item(&"a very long sentence indeed ".repeat(4), false);
         let short = item("Hi.", false);
-        let room = Costed::of(1, &short, &measured).unwrap().total();
-        let plan = plan(&[long, short], room, measured);
+        let room = Costed::of(1, &short, Kind::Recall, &measured).unwrap().total();
+        let plan = plan(&[long, short], Kind::Recall, room, measured);
         assert_eq!(plan.items, [1], "the long phrase did not fit; the short one did");
     }
 
     #[test]
     fn a_phrase_that_cannot_be_said_is_left_out() {
         let silent = item("Nobody can say this.", false);
-        let plan = plan(&[silent, item("Hi.", false)], 600_000, |line| {
+        let plan = plan(&[silent, item("Hi.", false)], Kind::Recall, 600_000, |line| {
             (!line.text.contains("Nobody")).then(|| measured(line).unwrap())
         });
         assert_eq!(plan.items, [1]);
@@ -635,9 +710,14 @@ mod tests {
         let mut fresh = item("Let's go.", true);
         fresh.lead = Some("Let's - это предложение.".to_string());
         let met = item("I am at home.", false);
-        for item in [fresh, met] {
-            let lines = item.lines();
-            let plan = plan_of(std::slice::from_ref(&item));
+        for (item, kind) in [
+            (fresh.clone(), Kind::Recall),
+            (met.clone(), Kind::Recall),
+            (fresh, Kind::Echo),
+            (met, Kind::Echo),
+        ] {
+            let lines = item.lines(kind);
+            let plan = plan(std::slice::from_ref(&item), kind, 3_600_000, measured);
             for part in &plan.parts {
                 if let Part::Say { line } = part {
                     assert!(lines.contains(line), "{line:?} is said and was not named");
@@ -653,6 +733,65 @@ mod tests {
                 .collect();
             assert_eq!(said.len(), lines.len(), "a named line is never said: {lines:?}");
         }
+    }
+
+    #[test]
+    fn an_echo_lesson_says_only_the_language_being_learnt_with_room_to_say_it_after() {
+        let mut fresh = item("Let's go.", true);
+        fresh.lead = Some("Let's - это предложение.".to_string());
+        let plan = plan(&[fresh, item("I am at home.", false)], Kind::Echo, 3_600_000, measured);
+        assert!(
+            plan.parts
+                .iter()
+                .all(|part| !matches!(part, Part::Say { line } if line.voice == Voice::Teacher)),
+            "no meaning, no lead: only the native voice"
+        );
+        assert!(
+            plan.chapters.iter().all(|chapter| chapter.turn == Turn::Heard),
+            "nothing is asked, so nothing is graded"
+        );
+
+        let fresh: Vec<&Chapter> = plan.chapters.iter().filter(|chapter| chapter.item == 0).collect();
+        assert_eq!(fresh.len(), 1 + FRESH_RECALLS_MS.len(), "heard as often as recall would ask it");
+        let slow = measured(&Line::speaker("Let's go.", true)).unwrap();
+        let normal = measured(&Line::speaker("Let's go.", false)).unwrap();
+        let first = parts_of(&plan, fresh[0]);
+        assert_eq!(
+            said(&first),
+            [(Voice::Speaker, "Let's go.", true), (Voice::Speaker, "Let's go.", false)],
+            "a fresh phrase is first said slowly, then at speed"
+        );
+        assert_eq!(silences(&first), [echo_for(slow), echo_for(normal)], "room to say it after each");
+        assert_eq!(
+            said(&parts_of(&plan, fresh[1])),
+            [(Voice::Speaker, "Let's go.", false), (Voice::Speaker, "Let's go.", false)],
+            "and at speed every time after"
+        );
+        let met: Vec<&Chapter> = plan.chapters.iter().filter(|chapter| chapter.item == 1).collect();
+        assert_eq!(met.len(), 1 + MET_RECALLS_MS.len());
+    }
+
+    #[test]
+    fn an_echo_lesson_keeps_to_its_length_and_its_intervals() {
+        let mut items = vec![item("Let's go.", true)];
+        items.extend(many(120));
+        let length = 900_000;
+        let plan = plan(&items, Kind::Echo, length, measured);
+        assert!(plan.length_ms <= length && plan.length_ms > length - 60_000, "{} ms", plan.length_ms);
+        let fresh: Vec<&Chapter> = plan.chapters.iter().filter(|chapter| chapter.item == 0).collect();
+        let gaps: Vec<i64> = fresh.windows(2).map(|pair| pair[1].start_ms - (pair[0].end_ms + GAP_MS)).collect();
+        assert_eq!(gaps.len(), FRESH_RECALLS_MS.len());
+        for (gap, wanted) in gaps.iter().zip(FRESH_RECALLS_MS) {
+            assert!(*gap >= wanted && *gap < wanted + 60_000, "heard again {gap} ms on, due at {wanted}");
+        }
+    }
+
+    #[test]
+    fn a_kind_is_read_back_by_its_word() {
+        for kind in [Kind::Recall, Kind::Echo] {
+            assert_eq!(Kind::parse(kind.as_str()), Some(kind));
+        }
+        assert_eq!(Kind::parse("pimsleur"), None);
     }
 
     #[test]
