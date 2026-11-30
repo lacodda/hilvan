@@ -18,7 +18,7 @@ RUN mkdir src && echo 'fn main() {}' > src/main.rs && echo '' > src/lib.rs \
     && cargo build -p hilvan-check --target wasm32-unknown-unknown --profile wasm
 
 # ---------------------------------------------------------------- the SPA
-FROM node:22-slim AS web
+FROM node:24-slim AS web
 WORKDIR /web
 
 # Dependencies first, so a source-only change does not reinstall them.

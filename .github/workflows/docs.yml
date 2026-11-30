@@ -27,7 +27,7 @@ jobs:
           package_json_file: docs/site/package.json
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           check-latest: true
           cache: pnpm
           cache-dependency-path: docs/site/pnpm-lock.yaml
