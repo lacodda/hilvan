@@ -48,6 +48,10 @@ pub struct Config {
     pub elevenlabs_key: Option<String>,
     /// The ffmpeg audio lessons are spliced with (`HILVAN_FFMPEG`).
     pub ffmpeg: PathBuf,
+    /// The Claude API key the stand writes material with
+    /// (`HILVAN_ANTHROPIC_KEY`). Unset, material waits on the stand for the
+    /// learner's own computer to write it with `hilvan compile`.
+    pub anthropic_key: Option<String>,
 }
 
 impl Config {
@@ -80,6 +84,7 @@ impl Config {
             );
         }
         let elevenlabs_key = lookup("HILVAN_ELEVENLABS_KEY").map(|key| key.trim().to_string()).filter(|key| !key.is_empty());
+        let anthropic_key = lookup("HILVAN_ANTHROPIC_KEY").map(|key| key.trim().to_string()).filter(|key| !key.is_empty());
         let ffmpeg = lookup("HILVAN_FFMPEG")
             .map(|path| path.trim().to_string())
             .filter(|path| !path.is_empty())
@@ -92,6 +97,7 @@ impl Config {
             piper_url,
             elevenlabs_key,
             ffmpeg,
+            anthropic_key,
         })
     }
 }
@@ -116,6 +122,7 @@ mod tests {
             config.piper_url.is_none() && config.elevenlabs_key.is_none(),
             "no voice is configured by default"
         );
+        assert!(config.anthropic_key.is_none(), "material waits for the learner's computer by default");
     }
 
     #[test]
@@ -128,6 +135,16 @@ mod tests {
         // sent to the API on every sentence.
         let config = Config::from_lookup(env(&[("HILVAN_PIPER_URL", ""), ("HILVAN_ELEVENLABS_KEY", " ")])).unwrap();
         assert!(config.piper_url.is_none() && config.elevenlabs_key.is_none());
+    }
+
+    #[test]
+    fn reads_the_claude_key() {
+        let config = Config::from_lookup(env(&[("HILVAN_ANTHROPIC_KEY", " sk-ant-test ")])).unwrap();
+        assert_eq!(config.anthropic_key.as_deref(), Some("sk-ant-test"));
+        // `HILVAN_ANTHROPIC_KEY=` in an .env means no key, not an empty one
+        // sent to the API with every story.
+        let config = Config::from_lookup(env(&[("HILVAN_ANTHROPIC_KEY", "")])).unwrap();
+        assert!(config.anthropic_key.is_none());
     }
 
     #[test]

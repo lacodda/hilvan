@@ -46,7 +46,9 @@ COPY migrations/ migrations/
 COPY lexicons/ lexicons/
 COPY shelves/ shelves/
 COPY demo/ demo/
-# Migrations, the lexicon and the demo learner are embedded at compile time,
+COPY prompts/ prompts/
+# Migrations, the lexicon, the demo learner and the prompts are embedded at
+# compile time,
 # so a change to any of them has to invalidate the build. Touching the entry
 # points is what tells cargo the stub is stale.
 RUN touch src/main.rs src/lib.rs && cargo build --release -p hilvan

@@ -15,6 +15,10 @@
 # To give the language being learnt a native voice, add an ElevenLabs key to
 # .env as HILVAN_ELEVENLABS_KEY=... and run `docker compose up -d` again.
 #
+# Stories are written by Claude: with a Claude API key in .env as
+# HILVAN_ANTHROPIC_KEY=..., on the stand; without one, by `hilvan compile`
+# on a computer where Claude Code is signed in.
+#
 # Leaving HILVAN_PASSWORD_HASH out leaves the tutor open to anyone who can
 # reach it; the server says so in its first log line.
 services:
@@ -33,6 +37,7 @@ services:
       # being learnt. Without the key Piper speaks both.
       HILVAN_PIPER_URL: http://piper:5000
       HILVAN_ELEVENLABS_KEY: ${HILVAN_ELEVENLABS_KEY:-}
+      HILVAN_ANTHROPIC_KEY: ${HILVAN_ANTHROPIC_KEY:-}
     ports:
       # 8086 on the host: the other services on this machine hold the ports
       # below it. The port is the stand's address, so it is not a default to

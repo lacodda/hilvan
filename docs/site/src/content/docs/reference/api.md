@@ -1020,6 +1020,10 @@ Where the learner stood at a moment, beside where they stand now, counted the wa
 
 `GET /api/lessons`, `POST /api/lessons`, `POST /api/lessons/week`, `GET /api/lessons/{id}`, `GET /api/lessons/{id}/audio` and `POST /api/heard` - a lesson asked for, a week made ahead, followed, taken onto the phone or saved as a file, and answered by ear - and the podcast feed (`POST /api/feed`, `DELETE /api/feed`, and the addresses under `/api/feed/{secret}`, which answer without a session) are described in [Audio lessons](/hilvan/reference/lessons/).
 
+## Stories
+
+`GET /api/materials`, `POST /api/materials`, `GET /api/materials/{id}`, `POST /api/materials/{id}/accept`, `DELETE /api/materials/{id}` and `PUT /api/compiler` - a story asked for, followed, read, taken into the reader or set aside, and the choice of who writes it - and the desk endpoints `hilvan compile` writes through (`POST /api/desk/take`, `POST /api/desk/{id}`, `POST /api/desk/{id}/release`) are described in [Stories](/hilvan/reference/stories/).
+
 ## Errors
 
 A server-side failure - a database error, not a client mistake - answers `500` with a message that names what failed but not the underlying detail, which is logged instead:

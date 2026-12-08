@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use anyhow::{Context, Result};
 use chrono::{DateTime, NaiveDate, Utc};
 use clap::{Parser, Subcommand};
-use hilvan::{app, auth, config, db, model, pack, voice};
+use hilvan::{app, auth, compile, config, db, model, pack, voice};
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
 
@@ -63,6 +63,21 @@ enum Command {
     ///
     /// Refuses a tutor that holds a learner already. Load the pack first.
     LoadDemo,
+    /// Write the material a stand is waiting for, with your own Claude Code.
+    ///
+    /// Run on your computer, not on the stand: it signs in to the stand with
+    /// the tutor's password (`HILVAN_PASSWORD`, or asked for), takes each
+    /// request waiting there, writes it with `claude -p` and hands it back.
+    /// The stand checks every reply against your words; a refused one comes
+    /// back with the reasons and is written again.
+    Compile {
+        /// The stand's address, as the tutor app is opened: `https://hilvan.example`, `http://pi:8086`.
+        #[arg(long)]
+        stand: String,
+        /// Claude Code: the command, or the path to it.
+        #[arg(long, default_value = "claude")]
+        claude: String,
+    },
     /// Drop sounds nobody has asked for in a while.
     ///
     /// Explicit rather than automatic: a paid sound dropped is a sound paid
@@ -102,6 +117,7 @@ async fn main() -> Result<()> {
         Some(Command::Export { at, out }) => export(&config, at.as_deref(), out.as_deref()).await,
         Some(Command::Import { path }) => import(&config, &path).await,
         Some(Command::LoadDemo) => load_demo(&config).await,
+        Some(Command::Compile { stand, claude }) => desk(&stand, &claude).await,
         Some(Command::Hash { password }) => {
             let password = match password {
                 Some(password) => password,
@@ -134,6 +150,17 @@ async fn serve(config: &config::Config) -> Result<()> {
     let voices = voices(config)?;
     let mut state = app::AppState::new(pool, config.password_hash.clone(), voices);
     state.lessons = hilvan::lesson::Lessons::new(config.ffmpeg.clone());
+    state.compiler = compiler(config)?;
+    // A request being written when the server stopped is written by nothing
+    // now: it waits again, and the API takes it up if it writes here.
+    match compile::resume(&state.pool).await {
+        Ok(0) => {}
+        Ok(resumed) => tracing::info!(resumed, "material left half written waits to be written again"),
+        Err(error) => tracing::warn!(error = format!("{error:#}"), "material left half written could not be put back"),
+    }
+    if let Err(error) = state.compiler.start_waiting(&state.pool).await {
+        tracing::warn!(error = format!("{error:#}"), "the material waiting could not be started");
+    }
     // A lesson being made when the server stopped is made by nothing now.
     match hilvan::lesson::abandon(&state.pool).await {
         Ok(0) => {}
@@ -183,6 +210,40 @@ fn voices(config: &config::Config) -> Result<voice::Voices> {
         (Some(_), Some(_)) => {}
     }
     Ok(voice::Voices::new(piper, elevenlabs))
+}
+
+/// The writer of material on this stand, said once at startup.
+fn compiler(config: &config::Config) -> Result<compile::Compiler> {
+    let api = config
+        .anthropic_key
+        .as_deref()
+        .map(|key| compile::claude::Api::new(key, compile::claude::API))
+        .transpose()?;
+    if api.is_none() {
+        tracing::info!("HILVAN_ANTHROPIC_KEY is not set: material waits for `hilvan compile` on the learner's computer");
+    }
+    Ok(compile::Compiler::new(api))
+}
+
+/// Writes what a stand is waiting for with Claude Code on this computer.
+async fn desk(stand: &str, claude: &str) -> Result<()> {
+    let password = || -> Result<String> {
+        match std::env::var("HILVAN_PASSWORD") {
+            Ok(password) if !password.is_empty() => Ok(password),
+            _ => rpassword::prompt_password("The tutor's password: ").context("failed to read the password"),
+        }
+    };
+    let writer = compile::desk::ClaudeCode::new(claude);
+    let done = compile::desk::run(stand, password, &writer, |line| eprintln!("{line}")).await?;
+    if done.ready + done.failed == 0 {
+        println!("nothing was waiting on {stand}");
+    } else {
+        println!(
+            "{} ready, {} given up, {} tokens of your Claude subscription",
+            done.ready, done.failed, done.tokens
+        );
+    }
+    Ok(())
 }
 
 async fn prune_audio(config: &config::Config, unused_days: i64) -> Result<()> {

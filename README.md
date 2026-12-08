@@ -26,6 +26,7 @@ The name is the Spanish *hilván*, a basting stitch: phrases are first tacked in
 - **Every sentence heard.** The language you learn is spoken by a native ElevenLabs voice, your own by Piper running beside the tutor - slowly while a formula is new, at speaking speed once it holds. Each sound is made once and kept, and the paid budget shows how long it will last.
 - **Today by ear.** The day's cards become an audio lesson of 15, 25 or 40 minutes, Pimsleur's way: a question in your language, a pause to answer aloud, the answer in a native voice, room to say it again - each phrase back at growing intervals. It is made for you each morning, a week ahead when you go away, and plays on a walk from the phone or a podcast app - and moves the schedule once you say how it went.
 - **Any text, measured.** A book, an article, a link or subtitles: the reader says how much of it and of each chapter is already yours, glosses any word you tap, and puts the ones you do not know into the deck with the sentence you met them in. A shelf of open books and articles, and the tutor picks the next one at your level.
+- **Stories in your words.** Claude writes a short story from what you hold - your words, your formulas - with three new words said twice each and questions on every fact of it. The tutor checks every word against yours and sends back a story that strays, naming the words; take one and it is a text of the reader, its new words in the deck. Written on the stand with an API key, priced on each story, or on your computer with your own Claude Code.
 - **A start from what you know.** On the first evening the commonest words go by one at a time; the ones you know start sewn and are checked when a sentence brings them, so the levels begin where you are, not at zero.
 - **Your learner model, yours.** Every answer, own word, inventory answer and text downloads as one JSON file with a [published schema](https://lacodda.github.io/hilvan/reference/learner-model/), imports on another stand, and shows any past day beside today.
 - **Spaced repetition that decides for you.** FSRS scheduling with three states - new, basted, sewn - picks one new formula a day and brings back what is due.
@@ -66,6 +67,7 @@ Everything comes from the environment; a `.env` file is read first, and `.env.ex
 | `HILVAN_PIPER_URL` | no | unset | The Piper voice service for your own language; the compose files run it and set this. |
 | `HILVAN_ELEVENLABS_KEY` | no | unset | ElevenLabs key the language being learnt is spoken with. Unset means Piper speaks it too. |
 | `HILVAN_FFMPEG` | no | `ffmpeg` | The ffmpeg audio lessons are spliced with; the image has one on the path. Without it everything but the lessons works. |
+| `HILVAN_ANTHROPIC_KEY` | no | unset | Claude API key stories are written with on the stand. Unset, `hilvan compile` writes them on your computer with your own Claude Code. |
 | `RUST_LOG` | no | `hilvan=info,tower_http=info` | Log filter, in `tracing-subscriber` `EnvFilter` syntax. |
 
 ## Status

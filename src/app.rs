@@ -23,6 +23,7 @@ use tower_http::trace::TraceLayer;
 use crate::anki;
 use crate::auth;
 use crate::breaks;
+use crate::compile::{self, Compiler, GiveError};
 use crate::drift;
 use crate::import::{self, web};
 use crate::inventory;
@@ -50,6 +51,9 @@ pub struct AppState {
     /// What audio lessons are made with: `ffmpeg` on the path, unless the
     /// server is told another.
     pub lessons: Lessons,
+    /// Who writes material: the Claude API when the stand has a key, the
+    /// learner's own computer otherwise.
+    pub compiler: Compiler,
 }
 
 impl AppState {
@@ -66,6 +70,7 @@ impl AppState {
                 reqwest::Client::new()
             }),
             lessons: Lessons::new(PathBuf::from("ffmpeg")),
+            compiler: Compiler::default(),
         }
     }
 }
@@ -126,6 +131,13 @@ pub fn routes(state: AppState, web_dir: &Path) -> Router {
         .route("/breaks/{id}", delete(remove_break))
         .route("/breaks/{id}/end", post(end_break))
         .route("/drift", get(drift_weeks))
+        .route("/materials", get(materials).post(ask_for_material))
+        .route("/materials/{id}", get(material).delete(dismiss_material))
+        .route("/materials/{id}/accept", post(accept_material))
+        .route("/compiler", put(choose_compiler))
+        .route("/desk/take", post(desk_take))
+        .route("/desk/{id}", post(desk_give))
+        .route("/desk/{id}/release", post(desk_release))
         .route_layer(middleware::from_fn_with_state(state.clone(), require_session));
 
     let api = Router::new()
@@ -180,6 +192,9 @@ struct Health {
     status: &'static str,
     version: &'static str,
     voice: VoiceHealth,
+    /// Who writes material, what is waiting, and what the month's material
+    /// took in tokens and money.
+    compiler: Option<compile::Health>,
 }
 
 /// The voice, as health reports it: whether each engine answers, what is
@@ -207,8 +222,18 @@ async fn health(State(state): State<AppState>) -> Response {
         budget: state.voices.budget(&state.pool).await,
         cache: voice::cache::stats(&state.pool).await.ok(),
     };
+    let compiler = compile::health(&state.compiler, &state.pool, Utc::now()).await.ok();
     match sqlx::query("SELECT 1").execute(&state.pool).await {
-        Ok(_) => (StatusCode::OK, Json(Health { status: "ok", version, voice })).into_response(),
+        Ok(_) => (
+            StatusCode::OK,
+            Json(Health {
+                status: "ok",
+                version,
+                voice,
+                compiler,
+            }),
+        )
+            .into_response(),
         Err(error) => {
             tracing::error!(%error, "health check: database unreachable");
             (
@@ -217,6 +242,7 @@ async fn health(State(state): State<AppState>) -> Response {
                     status: "degraded",
                     version,
                     voice,
+                    compiler,
                 }),
             )
                 .into_response()
@@ -1328,6 +1354,123 @@ async fn model_standing(State(state): State<AppState>, Query(at): Query<At>) -> 
     match read.await {
         Ok(standings) => Json(standings).into_response(),
         Err(error) => failed("the standing could not be read", &error),
+    }
+}
+
+/// What the learner asks material of: a template, the story when not said.
+#[derive(Deserialize)]
+struct MaterialAsked {
+    #[serde(default)]
+    template: Option<String>,
+}
+
+fn material_refused(error: compile::Refused) -> Response {
+    use compile::Refused;
+    let status = match error {
+        Refused::Text(error) => return text_refused(error),
+        Refused::Database(error) | Refused::Unready(compile::slice::Unready::Database(error)) => {
+            return failed("the material could not be read or saved", &error);
+        }
+        Refused::NotFound(_) => StatusCode::NOT_FOUND,
+        Refused::NoTemplate(_) => StatusCode::UNPROCESSABLE_ENTITY,
+        Refused::NotReady(_) | Refused::Accepted(_) | Refused::NotDesk | Refused::NoKey | Refused::Unready(_) => StatusCode::CONFLICT,
+    };
+    refused(status, &error)
+}
+
+/// The materials, and who writes them.
+async fn materials(State(state): State<AppState>) -> Response {
+    match compile::list(&state.compiler, &state.pool).await {
+        Ok(materials) => Json(materials).into_response(),
+        Err(error) => failed("the materials could not be read", &error),
+    }
+}
+
+/// Asks for material. It is written in the background - by the stand or by
+/// the learner's computer - so the answer is 202 and the request as it
+/// stands; the app follows it by its id.
+async fn ask_for_material(State(state): State<AppState>, Json(asked): Json<MaterialAsked>) -> Response {
+    let template = asked.template.as_deref().unwrap_or(compile::STORY);
+    let id = match state.compiler.ask(&state.pool, template, Utc::now()).await {
+        Ok(id) => id,
+        Err(error) => return material_refused(error),
+    };
+    match compile::read(&state.pool, id).await {
+        Ok(material) => (StatusCode::ACCEPTED, Json(material)).into_response(),
+        Err(error) => material_refused(error),
+    }
+}
+
+async fn material(State(state): State<AppState>, UrlPath(id): UrlPath<i64>) -> Response {
+    match compile::read(&state.pool, id).await {
+        Ok(material) => Json(material).into_response(),
+        Err(error) => material_refused(error),
+    }
+}
+
+/// Takes a story: a text of the reader, its new words in the deck.
+async fn accept_material(State(state): State<AppState>, UrlPath(id): UrlPath<i64>) -> Response {
+    match compile::accept(&state.pool, &state.library, id, Utc::now()).await {
+        Ok(accepted) => Json(accepted).into_response(),
+        Err(error) => material_refused(error),
+    }
+}
+
+async fn dismiss_material(State(state): State<AppState>, UrlPath(id): UrlPath<i64>) -> Response {
+    match compile::dismiss(&state.pool, id, Utc::now()).await {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(error) => material_refused(error),
+    }
+}
+
+#[derive(Deserialize)]
+struct CompilerChosen {
+    provider: compile::provider::Kind,
+}
+
+/// Chooses who writes material.
+async fn choose_compiler(State(state): State<AppState>, Json(chosen): Json<CompilerChosen>) -> Response {
+    if let Err(error) = state.compiler.choose(&state.pool, chosen.provider).await {
+        return material_refused(error);
+    }
+    match compile::list(&state.compiler, &state.pool).await {
+        Ok(materials) => Json(materials.compiler).into_response(),
+        Err(error) => failed("the materials could not be read", &error),
+    }
+}
+
+/// Hands the learner's computer the next request to write: 204 when there
+/// is none.
+async fn desk_take(State(state): State<AppState>) -> Response {
+    match compile::take(&state.compiler, &state.pool, Utc::now()).await {
+        Ok(Some(order)) => Json(order).into_response(),
+        Ok(None) => StatusCode::NO_CONTENT.into_response(),
+        Err(error) => material_refused(error),
+    }
+}
+
+/// A reply the learner's computer wrote, for the request and the place it
+/// was written for.
+#[derive(Deserialize)]
+struct DeskReply {
+    attempt: i64,
+    reply: compile::provider::Reply,
+}
+
+async fn desk_give(State(state): State<AppState>, UrlPath(id): UrlPath<i64>, Json(sent): Json<DeskReply>) -> Response {
+    match compile::give(&state.pool, id, sent.attempt, compile::provider::Kind::Desk, &sent.reply, Utc::now()).await {
+        Ok(given) => Json(given).into_response(),
+        Err(error @ GiveError::NotFound(_)) => refused(StatusCode::NOT_FOUND, &error),
+        Err(error @ (GiveError::Closed { .. } | GiveError::Stale { .. })) => refused(StatusCode::CONFLICT, &error),
+        Err(GiveError::Database(error)) => failed("the reply could not be kept", &error),
+    }
+}
+
+/// Puts back a request the learner's computer could not write.
+async fn desk_release(State(state): State<AppState>, UrlPath(id): UrlPath<i64>) -> Response {
+    match compile::release(&state.pool, id).await {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(error) => failed("the request could not be put back", &error),
     }
 }
 

@@ -29,6 +29,18 @@ No authentication, no parameters.
     "elevenlabs": "off",
     "budget": null,
     "cache": { "sounds": 412, "bytes": 38211584, "minutes": 19, "credits": 0 }
+  },
+  "compiler": {
+    "provider": "api",
+    "api": true,
+    "model": "claude-opus-5-5",
+    "waiting": 0,
+    "month": {
+      "materials": 6,
+      "replies": 8,
+      "tokens": { "input": 41210, "output": 17844, "cache_write": 0, "cache_read": 0 },
+      "micros": 521720
+    }
   }
 }
 ```
@@ -40,6 +52,10 @@ No authentication, no parameters.
 `voice` says whether each engine answers - `ok`, `unreachable`, or `off` when it is not configured - what is left of the ElevenLabs budget (`null` without a key; the shape is in [Voice](/hilvan/reference/voice/#the-elevenlabs-budget)), and what the audio cache holds.
 
 It sits **beside** `status`, not inside it: a tutor whose voice is down still drills, and a container restarted because a speech service is asleep would take the drill down with it. A stopped Piper reads `"piper": "unreachable"` under a `200`.
+
+## The writer of stories
+
+`compiler` says who writes [stories](/hilvan/reference/stories/) - `api` on the stand or `desk` on the learner's computer - whether the stand has a Claude API key, the model asked for, how many stories wait to be written, and what this calendar month (UTC) took: the stories written, every reply including the refused ones, their tokens, and `micros`, the money the API was paid in millionths of a dollar. Replies written on the learner's computer count their tokens and no money. It is `null` when the database cannot be read.
 
 ## Why degraded is not down
 

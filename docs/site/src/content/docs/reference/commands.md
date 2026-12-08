@@ -71,6 +71,31 @@ Loads a fictional learner, three weeks into English, onto a tutor that holds no 
 hilvan load-demo
 ```
 
+## `hilvan compile`
+
+Writes the [stories](/hilvan/reference/stories/) a stand is waiting for, with Claude Code on this computer: for a stand with no Claude API key, on your own Claude subscription. Run it where `claude` is installed and signed in - not on the stand.
+
+```sh
+hilvan compile --stand http://pi:8086
+```
+
+It signs in to the stand with the tutor's password - `HILVAN_PASSWORD` when set, asked for otherwise - takes each story waiting there, writes it with `claude -p` (no tools, no settings, no memory of the session: the request is all it is given), and hands the reply back. The stand checks every reply against the learner's words; a refused one comes back with the reasons and is written again, three times at most. It says what it is doing as it goes, and stops when nothing is waiting:
+
+```
+story 12: writing reply 1…
+story 12: refused, written again: these words are neither the learner's nor the new ones: bakery (2)
+story 12: writing reply 2…
+story 12: ready, 9412 tokens
+1 ready, 0 given up, 18730 tokens of your Claude subscription
+```
+
+| Option | Meaning |
+| --- | --- |
+| `--stand <address>` | The stand, as the app is opened: `http://pi:8086`, `https://hilvan.example`. |
+| `--claude <command>` | Claude Code: the command, or the path to it. `claude` by default. |
+
+A story taken and not handed back - the computer went to sleep, `claude` failed - is put back for the next run; one held longer than 15 minutes is taken again by whoever asks next.
+
 ## `hilvan prune-audio`
 
 Drops sounds nobody has asked for in a while from the cache. Explicit rather than automatic: a paid sound dropped is a sound paid for again, and that is the learner's call, not a timer's. See [Voice](/hilvan/reference/voice/).

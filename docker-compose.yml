@@ -13,6 +13,7 @@ services:
       RUST_LOG: ${RUST_LOG:-hilvan=debug,tower_http=info}
       HILVAN_PIPER_URL: http://piper:5000
       HILVAN_ELEVENLABS_KEY: ${HILVAN_ELEVENLABS_KEY:-}
+      HILVAN_ANTHROPIC_KEY: ${HILVAN_ANTHROPIC_KEY:-}
     ports:
       - "${HILVAN_PORT:-8086}:8086"
     volumes:

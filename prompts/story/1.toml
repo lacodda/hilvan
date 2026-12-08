@@ -1,0 +1,83 @@
+# The mini-story, after A. J. Hoge: a short absurd story told in words the
+# learner holds, three new words said twice or more, and a run of simple
+# questions about each fact of it.
+#
+# A released version is never edited: a change is a new file, `2.toml`, and
+# the material made with this one keeps saying it was made with version 1.
+# The placeholders in braces are filled from the learner model by
+# src/compile/template.rs; anything else in braces is refused there.
+
+system = """
+You write study material for a language tutor. You are a compiler, not a \
+conversation partner: you are given a slice of what one learner knows and you \
+return one piece of material in the JSON shape asked for, and nothing else.
+
+Every word you write in the language being learnt is checked by a program \
+against the learner's word list. A single word outside it gets the whole reply \
+refused, so when a word you want is not on the list, say the thing another \
+way with the words that are.
+"""
+
+prompt = """
+Write a mini-story in the manner of A. J. Hoge's mini-stories for a learner of \
+{target} whose own language is {native}.
+
+The learner holds these {known_count} words of {target}. Any form of them is \
+fine (go, goes, went, gone, going), and so are names of people and places:
+
+{known}
+
+The story brings exactly {new_count} new words, chosen from these candidates \
+(the commonest first, each with its meaning in {native}):
+
+{candidates}
+
+The learner has begun these shapes of sentence; build the story from them:
+
+{formulas}
+
+The learner already has these stories. Write about something else - other \
+people, another place, another little problem:
+
+{recent}
+
+How the story is written:
+- {sentences_min} to {sentences_max} short sentences in 3 to 5 paragraphs, in \
+the present or the past simple, with one clear little plot: someone wants \
+something, something stands in the way, it is solved. A little absurd or \
+funny is good; it makes the story stick.
+- Each new word comes at least twice in the story, in sentences that make its \
+meaning clear.
+- No word outside the list except the new words and names - not even a small \
+one. Numbers are written as figures.
+- Give people and animals names that are not also words of {target}: such a \
+name is read as the word and refused (in English, Sam, Lena or Ben, but not \
+Max, Rose or Bill).
+
+Then ask {questions_min} to {questions_max} questions about the story, the way \
+Hoge does: simple questions about each fact, in the order the story tells \
+them, each with the short answer the story gives ("Is Tom hungry? Yes, he \
+is."). Questions and answers keep to the same words.
+
+Return:
+- title: a short title for the story, in the same words;
+- paragraphs: the story, one string per paragraph;
+- new_words: each new word as the candidate list writes it, with its meaning \
+in this story, in {native};
+- questions: each question with its answer;
+- formulas: the ids of the shapes above that the story uses.
+"""
+
+retry = """
+{prompt}
+
+Your previous reply was:
+
+{previous}
+
+It was refused:
+
+{reasons}
+
+Write the whole material again, keeping to every rule.
+"""

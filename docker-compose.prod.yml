@@ -7,6 +7,7 @@
 #
 #   HILVAN_PORT=8086      # the stand's address
 #   HILVAN_ELEVENLABS_KEY=...   # optional: a native voice for the language being learnt
+#   HILVAN_ANTHROPIC_KEY=...    # optional: stories written on the stand by the Claude API
 #
 # Optionally, to lock the stand - single-quoted, because a PHC string is full
 # of $ and compose expands $VAR in an unquoted value:
@@ -30,6 +31,7 @@ services:
       # being learnt. Without the key Piper speaks both.
       HILVAN_PIPER_URL: http://piper:5000
       HILVAN_ELEVENLABS_KEY: ${HILVAN_ELEVENLABS_KEY:-}
+      HILVAN_ANTHROPIC_KEY: ${HILVAN_ANTHROPIC_KEY:-}
     ports:
       # 8086 on the host: the other services on this machine hold the ports
       # below it. The port is the stand's address, so it is not a default to

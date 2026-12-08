@@ -8,6 +8,7 @@ pub mod anki;
 pub mod app;
 pub mod auth;
 pub mod breaks;
+pub mod compile;
 pub mod config;
 pub mod db;
 pub mod drift;

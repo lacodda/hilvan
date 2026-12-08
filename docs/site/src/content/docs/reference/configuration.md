@@ -13,6 +13,7 @@ hilvan is configured entirely through the environment. There is no configuration
 | `HILVAN_PASSWORD_HASH` | no | unset | Argon2 hash of the learner's password, from `hilvan hash`. Unset leaves the stand open. |
 | `HILVAN_PIPER_URL` | no | unset | The Piper service that speaks the learner's own language, e.g. `http://piper:5000`. The compose files set it; unset leaves that language silent. |
 | `HILVAN_ELEVENLABS_KEY` | no | unset | ElevenLabs key with the Text to Speech permission; the language being learnt is spoken with it. Unset means Piper speaks every language. |
+| `HILVAN_ANTHROPIC_KEY` | no | unset | Claude API key [stories](/hilvan/reference/stories/) are written with on the stand. Unset, a story waits for `hilvan compile` on a computer with Claude Code. |
 | `HILVAN_FFMPEG` | no | `ffmpeg` | The ffmpeg [audio lessons](/hilvan/reference/lessons/) are spliced with. The image has Debian's on the path; without one, everything but the lessons works, and the server says so at startup. |
 | `RUST_LOG` | no | `hilvan=info,tower_http=info` | Log filter, in `tracing-subscriber` `EnvFilter` syntax. |
 
@@ -51,6 +52,15 @@ Both engines are optional, and the server says at startup which are missing. See
 
 - **Piper** is a service beside the server - the compose files run it as `piper` and point `HILVAN_PIPER_URL` at it. A URL that is not `http://` or `https://` stops the server at startup, naming the variable.
 - **ElevenLabs** needs a key: in the ElevenLabs dashboard, *Profile → API Keys*, create one with the Text to Speech permission and put it in `.env`. A blank value counts as unset.
+
+## The writer of stories
+
+[Stories](/hilvan/reference/stories/) are written by Claude, in one of two places:
+
+- **On the stand**, with a Claude API key: in the [Claude Console](https://console.anthropic.com/), *API Keys*, create one and put it in `.env` as `HILVAN_ANTHROPIC_KEY`. The stand writes a story as soon as it is asked for, and each story says what it cost in tokens and dollars. A blank value counts as unset.
+- **On your computer**, with no key on the stand: a story waits there until `hilvan compile --stand <address>` takes it, writes it with Claude Code signed in on that computer, and hands it back. It is paid by that Claude subscription; the story counts its tokens and no money. See [`hilvan compile`](/hilvan/reference/commands/#hilvan-compile).
+
+With a key, the app lets you choose between the two; without one, the computer is the only writer, and the server says so at startup.
 
 ## How it is read
 
