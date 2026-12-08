@@ -21,8 +21,8 @@ hero:
 
 import { Card, CardGrid, Aside } from '@astrojs/starlight/components';
 
-<Aside type="tip" title="v0.13.0 - Words wider than a word">
-The deck learns pieces of speech, not only words: collocations like *make a decision* and phrasal verbs like *turn it off* are words of the pack, and a word shows its family - *decide*, *decision*, *decisive*. Two words you keep typing one for the other become [a pair](/hilvan/guides/your-first-week/#two-words-you-mix-up), asked in the sentences you met them in. And a day can be sat [one topic at a time](/hilvan/guides/your-first-week/#one-topic-at-a-time).
+<Aside type="tip" title="v0.13.0 - Stories in your words">
+Claude writes you [a short story](/hilvan/guides/reading/#a-story-in-your-words) from what you hold - your words, your formulas - with three new words said twice each and questions on every fact of it. The tutor checks every word against yours and sends back a story that strays, naming the words. Take one, and it is a text of the reader, its new words in your deck. It is written on the stand with a Claude API key, priced on each story, or on your own computer with Claude Code and [`hilvan compile`](/hilvan/reference/commands/#hilvan-compile).
 </Aside>
 
 ## What it looks like
@@ -51,7 +51,7 @@ A fictional learner three weeks in, on a phone - `hilvan load-demo` puts the sam
 		Open a book, follow a link or paste an article: the reader says how much of it - and of each chapter - is already yours, a word you do not know goes into the deck with the sentence you met it in, and the tutor picks the next text at your level from your own and an open shelf.
 	</Card>
 	<Card title="Material compiled for you" icon="rocket">
-		Formulas, a reader and audio lessons of the day's cards today; an LLM compiling new sentences and stories from your own learner model comes next - a compiler of material, not a chatbot.
+		Claude writes stories from your own learner model - your words, your formulas, three new words - and the tutor checks every word before you read it: a compiler of material, not a chatbot. Audio lessons of the day's cards come from the same model.
 	</Card>
 </CardGrid>
 
