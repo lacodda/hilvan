@@ -1,6 +1,6 @@
 ---
 title: Reading
-description: Bringing a book, an article or a text of your own - by a link, from a file or pasted - seeing how much of it and of each chapter is yours, letting the tutor pick what to read next, and taking the words you do not know into the deck with the sentence you met them in.
+description: Bringing a book, an article or a text of your own - by a link, from a file or pasted - seeing how much of it and of each chapter is yours, letting the tutor pick what to read next, a story written in your words, and taking the words you do not know into the deck with the sentence you met them in.
 ---
 
 The reader is where the deck meets real English: a book, an article, the subtitles of an episode. A text says how much of it is already yours, and a word you do not know goes into the deck with the sentence you met it in - you learn it from the context that made it worth learning.
@@ -81,6 +81,16 @@ When you have read a paragraph and looked up what you needed, the rest of it is 
 The reader keeps the paragraph you are on and opens there next time; the list shows it, and the text you opened last comes first. **I have read it** at the end - of the last chapter, for a book - marks the text read; reaching the bottom does not, so scrolling down to see how long a text is finishes nothing. Removing a text keeps the words you took from it in the deck, each with its sentence.
 
 A text - or a chapter of a book - you have opened once is kept on the phone, and reads on the road like a sitting does. Taking a word or saying you know one needs the tutor in reach.
+
+## A story in your words
+
+**A story in your words** on Today asks Claude for a text written for you: a short story of 10 to 18 sentences in the words you hold, built on the formulas you have begun, with three new words said at least twice each, and questions on every fact of it, in the manner of A. J. Hoge's mini-stories. Before you see it, the tutor reads every word of it the way the reader does; a story with a word you do not hold - other than its three new ones and names - is sent back with the words named and written again. It needs about 60 words in hand; until then the tutor says how many are missing.
+
+![A story ready to read: the new words marked, their meanings, the questions, and what it cost](/hilvan/screenshots/story.png)
+
+A story ready to read shows its new words marked, what they mean, its questions with the answers hidden, and what it cost. **Take it**, and it is one of your texts - the story, then its questions with their answers - its three new words in your deck, met in its sentences; **set it aside**, and it goes.
+
+Who writes it depends on the stand. With a Claude API key on it, the stand writes the story at once and each story says what it cost. Without one, the story waits until you run `hilvan compile --stand <address>` on a computer where Claude Code is signed in - the Stories screen gives the line to copy - and is written on your Claude subscription. See [Stories](/hilvan/reference/stories/) for the details.
 
 ## Your words in Anki
 

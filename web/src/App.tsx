@@ -6,6 +6,7 @@ import {
   type Drift,
   type Due,
   type Lessons,
+  type Materials,
   type InventoryRun,
   type OwnWord,
   type Read,
@@ -23,6 +24,7 @@ import { Drill } from '@/Drill'
 import { DriftScreen } from '@/DriftScreen'
 import { InventoryScreen } from '@/InventoryScreen'
 import { LessonScreen, openLessons } from '@/LessonScreen'
+import { StoriesScreen } from '@/StoriesScreen'
 import { Mark } from '@/Mark'
 import { holdReads, holdShell, holdSounds, setBadge } from '@/offline'
 import { held, settle } from '@/outbox'
@@ -130,6 +132,7 @@ type View =
   | { kind: 'device' }
   | { kind: 'texts'; texts: Promise<Texts> }
   | { kind: 'shelf'; items: Promise<ShelfItem[]> }
+  | { kind: 'stories'; materials: Promise<Materials> }
   /** A text at a chapter, or - `chapter` undefined - at the one the learner stopped in. */
   | { kind: 'reading'; id: number; chapter: number | undefined; text: Promise<Text> }
 
@@ -365,6 +368,14 @@ function Sitting({ day: dayPromise, minutes, reload }: { day: Promise<Day>; minu
     )
   }
 
+  if (view.kind === 'stories') {
+    return (
+      <Suspense fallback={<Shell>Finding your stories…</Shell>}>
+        <StoriesScreen materials={view.materials} onRead={(id) => openText(id)} onLeave={backToToday} />
+      </Suspense>
+    )
+  }
+
   if (view.kind === 'reading') {
     const { id } = view
     return (
@@ -419,6 +430,7 @@ function Sitting({ day: dayPromise, minutes, reload }: { day: Promise<Day>; minu
       }}
       onListen={() => setView({ kind: 'lesson', opening: openLessons() })}
       onRead={toTexts}
+      onStories={() => setView({ kind: 'stories', materials: api.materials() })}
       onVoices={() => setView({ kind: 'voices', screen: api.voices() })}
       onOwnWords={() => setView({ kind: 'own-words', words: api.ownWords() })}
       onInventory={() => setView({ kind: 'inventory', run: api.inventory() })}

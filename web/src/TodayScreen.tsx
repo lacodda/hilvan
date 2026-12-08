@@ -34,6 +34,7 @@ export function TodayScreen({
   onTopic,
   onListen,
   onRead,
+  onStories,
   onVoices,
   onOwnWords,
   onInventory,
@@ -52,6 +53,8 @@ export function TodayScreen({
   onListen: () => void
   /** Your texts, and reading one. */
   onRead: () => void
+  /** Stories written in the learner's words, with a few new ones. */
+  onStories: () => void
   onVoices: () => void
   onOwnWords: () => void
   onInventory: () => void
@@ -157,6 +160,15 @@ export function TodayScreen({
         <span className="block text-xl font-medium">Read</span>
         <span className="block text-base text-faint">A book, an article, a text of your own: see how much of it is yours, tap a word you do not know.</span>
       </Button>
+
+      {/* A story needs words to be written in; the tutor says how many when
+          there are too few, so the way in is there once anything is started. */}
+      {started && (
+        <Button onClick={onStories} variant="ghost" size={null} className="flex-col items-start px-4 py-3 text-left whitespace-normal text-text">
+          <span className="block text-xl font-medium">A story in your words</span>
+          <span className="block text-base text-faint">Written for you by Claude from the words you hold, with three new ones, and questions on it.</span>
+        </Button>
+      )}
 
       {/* Another way into the same day: its cards about one thing, the
           formulas asking their sentences of it. */}

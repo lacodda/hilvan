@@ -779,6 +779,104 @@ export interface Session {
   signed_in: boolean
 }
 
+/** Who writes material: the Claude API from the stand, or Claude Code on the learner's computer. */
+export type WriterKind = 'api' | 'desk'
+
+/** Where a material is: asked for, being written, read to decide, taken, given up, set aside. */
+export type MaterialState = 'waiting' | 'compiling' | 'ready' | 'failed' | 'accepted' | 'dismissed'
+
+/** Tokens, as the writer counted them. */
+export interface Usage {
+  input: number
+  output: number
+  cache_write: number
+  cache_read: number
+}
+
+/** What a material cost: every reply it took, the refused ones too. */
+export interface Cost {
+  tokens: Usage
+  /** Millionths of a dollar, of the replies the API wrote. */
+  micros: number
+  /** Whether some of it the learner's Claude subscription paid for: tokens without money. */
+  subscription: boolean
+  /** Whether some reply came from a model with no known price. */
+  unpriced: boolean
+}
+
+/** A material as the list shows it. */
+export interface MaterialSummary {
+  id: number
+  template: string
+  /** The version of the template it was asked with. */
+  version: number
+  state: MaterialState
+  asked_at: string
+  built_at: string | null
+  title: string | null
+  new_words: string[]
+  error: string | null
+  /** Replies written so far, the refused ones too. */
+  attempts: number
+  cost: Cost
+  /** The text an accepted story became. */
+  text_id: number | null
+}
+
+/** A new word of a story: where it stands in a sentence, by character, and which of the three it is. */
+export interface StoryMark {
+  start: number
+  length: number
+  word: number
+}
+
+export interface StoryLine {
+  text: string
+  marks: StoryMark[]
+}
+
+/** A story as the learner reads it before taking it. */
+export interface StoryView {
+  title: string
+  /** Paragraphs of sentences. */
+  paragraphs: StoryLine[][]
+  new_words: { word: string; meaning: string; gloss: string | null }[]
+  questions: { question: string; answer: string }[]
+  /** The formulas it is built on, by name. */
+  formulas: string[]
+}
+
+/** One material whole. */
+export interface Material extends MaterialSummary {
+  story: StoryView | null
+  /** The model the kept reply came from. */
+  model: string | null
+  provider: WriterKind | null
+  /** Why the replies before it were refused, the first first. */
+  refused: string[]
+  /** How many words were in hand when it was asked for. */
+  known: number
+}
+
+/** Who writes material on this stand, and whether it could be the API. */
+export interface Writer {
+  provider: WriterKind
+  /** Whether the stand has a Claude API key. */
+  api: boolean
+  model: string
+}
+
+export interface Materials {
+  compiler: Writer
+  materials: MaterialSummary[]
+}
+
+/** What taking a story made: a text of the reader, and the new words put in the deck. */
+export interface Accepted {
+  text_id: number
+  picked: string[]
+}
+
 /** A request the server turned away for want of a session. */
 export class Unauthorized extends Error {
   constructor() {
@@ -910,6 +1008,14 @@ export const api = {
     call<{ holds: Holds }>(`/words/${encodeURIComponent(word)}/picks`, { method: 'POST', body: JSON.stringify({ sentence, start }) }),
   unpick: (word: string, sentence: number) =>
     call<{ holds: Holds }>(`/words/${encodeURIComponent(word)}/picks/${sentence}`, { method: 'DELETE' }),
+  materials: () => call<Materials>('/materials'),
+  /** Asks for a story; it is written in the background and followed by its id. */
+  askStory: () => call<Material>('/materials', { method: 'POST', body: JSON.stringify({ template: 'story' }) }),
+  material: (id: number) => call<Material>(`/materials/${id}`),
+  /** Takes a story: a text of the reader, its new words in the deck. */
+  acceptMaterial: (id: number) => call<Accepted>(`/materials/${id}/accept`, { method: 'POST' }),
+  dismissMaterial: (id: number) => remove(`/materials/${id}`),
+  chooseWriter: (provider: WriterKind) => call<Writer>('/compiler', { method: 'PUT', body: JSON.stringify({ provider }) }),
 }
 
 /**
