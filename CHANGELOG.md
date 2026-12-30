@@ -8,6 +8,29 @@ last release, which follow [Conventional Commits](https://www.conventionalcommit
 $ git cliff --unreleased --tag vX.Y.Z --prepend CHANGELOG.md
 ```
 
+## [0.15.0] - 2026-12-30
+
+### Bug Fixes
+- Read "so", and every country's spelling of a word
+- Tell the likely guesses on Today, and why there is no budget
+
+### Build
+- Update the stack
+- Take the components of dowel-ui 1.5
+- Hold css-what and domutils past their advisories
+
+### Documentation
+- Describe the week as a note on the front page
+
+### Features
+- Slip in words that are not words
+- Offer words a story can be about
+- Name the permission an ElevenLabs key lacks
+- Tell the week as a note
+
+### Refactoring
+- Split the reading of a run
+
 ## [0.14.0] - 2026-12-08
 
 ### Dependencies
