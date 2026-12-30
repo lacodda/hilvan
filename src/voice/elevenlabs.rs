@@ -333,7 +333,7 @@ mod tests {
         assert_eq!(
             said(
                 StatusCode::UNAUTHORIZED,
-                r#"{"detail":{"status":"invalid_api_key","message":"Invalid API key"}}"#
+                r#"{"detail":{"type":"authentication_error","code":"unauthorized","message":"Invalid API key","status":"invalid_api_key"}}"#
             ),
             Some(Refused::Key)
         );

@@ -26,6 +26,7 @@ describe('what a key cannot do', () => {
   it('says why there is no budget', () => {
     expect(noBudgetLine({ elevenlabs: 'off', missing: [] })).toContain('No ElevenLabs key')
     expect(noBudgetLine({ elevenlabs: 'ok', missing: ['user_read'] })).toContain('User (read)')
+    expect(noBudgetLine({ elevenlabs: 'refused', missing: [] })).toContain('knows the key')
     expect(noBudgetLine({ elevenlabs: 'ok', missing: [] })).toContain('did not answer')
   })
 })

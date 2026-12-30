@@ -77,6 +77,9 @@ export function noBudgetLine(screen: Pick<VoicesScreen, 'elevenlabs' | 'missing'
   if (screen.missing.includes('user_read')) {
     return `The key may not read the account: with the permission ${PERMISSIONS.user_read} the credits left show here.`
   }
+  if (screen.elevenlabs === 'refused' && screen.missing.length === 0) {
+    return 'The credits left show here once ElevenLabs knows the key.'
+  }
   return 'The account did not answer; the budget shows when it does.'
 }
 

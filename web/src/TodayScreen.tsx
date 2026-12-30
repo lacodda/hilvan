@@ -329,7 +329,8 @@ function YourWords({ words }: { words: Words }) {
       </div>
       {words.declared > 0 && (
         <p className="text-base text-faint">
-          {words.declared} of them on your word alone - each is asked when a sentence brings it.
+          {words.declared} of them on your word alone{words.doubtful > 0 && `, about ${words.doubtful} likely ${words.doubtful === 1 ? 'a guess' : 'guesses'}`} -
+          each is asked when a sentence brings it.
         </p>
       )}
       {words.waiting > 0 && (
