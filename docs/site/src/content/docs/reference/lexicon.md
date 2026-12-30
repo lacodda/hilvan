@@ -41,6 +41,10 @@ The Open English WordNet is licensed CC BY 4.0, and `families.tsv` is licensed *
 
 [`lexicons/en/made-up.tsv`](https://github.com/lacodda/hilvan/blob/main/lexicons/en/made-up.tsv) holds the 333 [made-up words](/hilvan/guides/your-first-week/#words-that-are-not-words) the inventory asks among the real ones, each with the place it is asked at and how it would be said. They are real words of the lexicon begun with other sounds, by [`tools/lexicon/made_up.py`](https://github.com/lacodda/hilvan/blob/main/tools/lexicon/made_up.py); a candidate any of the sources below knows, or that sounds like a word or is a letter from a familiar one, is dropped. They are not in the lexicon: a text that holds one reads it as a word past the lexicon.
 
+## Words of grammar
+
+[`lexicons/en/function-words.txt`](https://github.com/lacodda/hilvan/blob/main/lexicons/en/function-words.txt) names the two hundred lemmas that hold a sentence together rather than say what it is about: *the*, *whether*, *at*, *so*. A [story](/hilvan/reference/stories/) is not asked to teach one. They count like any other word everywhere else.
+
 ## Reading a text
 
 The [reader](/hilvan/guides/reading/) maps every running word of a text to the lemmas it can be, and needs a few rules of written English that a list of lemmas cannot say. They are data too, in [`lexicons/en/reading.toml`](https://github.com/lacodda/hilvan/blob/main/lexicons/en/reading.toml), built in with the lexicon:
@@ -66,8 +70,8 @@ The word card shows each word's transcription in IPA, American, with the stress 
 | [UD English-EWT](https://github.com/UniversalDependencies/UD_English-EWT) | Which lemma a shared spelling was - *left* the direction or the past of *leave* - and how often a spelling is a name | CC BY-SA 4.0 |
 | [CMU Pronouncing Dictionary](https://github.com/cmusphinx/cmudict) | Transcriptions | BSD-2-Clause |
 
+A lemma that has been in a released lexicon stays in every later one: a learner may hold a card on it. So the list is the commonest ten thousand and a hundred or so that a better count has moved past them ([ADR 0019](https://github.com/lacodda/hilvan/blob/main/docs/adr/0019-every-spelling-of-a-word-and-no-lemma-taken-back.md)).
+
 A frequency list counts spellings, not words. The hand-annotated treebank is what splits a spelling two lemmas share, and what keeps a name like *john* from climbing into the levels on the strength of John. Why these sources and not COCA, SUBTLEX or the NGSL is in [ADR 0006](https://github.com/lacodda/hilvan/blob/main/docs/adr/0006-words-sentences-and-the-lexicon.md); in short, COCA's licence forbids sharing its ranks, and the NGSL stops before the 5k level.
 
 The file is licensed **CC BY-SA 4.0**; the rest of hilvan is MIT. The attribution and the notices of the permissive sources are in [`lexicons/en/README.md`](https://github.com/lacodda/hilvan/blob/main/lexicons/en/README.md).
-A lemma that has been in a released lexicon stays in every later one: a learner may hold a card on it. So the list is the commonest ten thousand and a hundred or so that a better count has moved past them ([ADR 0019](https://github.com/lacodda/hilvan/blob/main/docs/adr/0019-every-spelling-of-a-word-and-no-lemma-taken-back.md)).
-

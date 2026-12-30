@@ -11,7 +11,7 @@ When a story is asked for, the tutor takes a **slice** of the learner model and 
 
 - **the words in hand** - every word card basted or sewn, the commonest first;
 - **the formulas begun** - every formula whose card has left `new`, each with its first worked example;
-- **twenty candidates for something new** - the words already in the deck and met in a sentence first, then the commonest words of the language that have no card, each with its gloss from the pack when there is one;
+- **twenty candidates for something new** - the words already in the deck and met in a sentence first, then the commonest words of the language that have no card, each with its gloss from the pack when there is one. A story is offered words it can be about: not the words of grammar - *whether*, *at*, *so* - which formulas and cards teach, and not a word one of the latest ten stories brought;
 - **the titles of the latest ten stories**, so a story asked for again from the same deck is about something else.
 
 The story is checked against the slice it was written from, not against a deck that moved while it was being written. A learner with fewer than 60 words in hand is told so, and nothing is asked: no honest story fits in fewer.

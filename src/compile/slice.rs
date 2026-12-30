@@ -21,7 +21,9 @@ use crate::pack;
 /// it reaches for.
 pub const CANDIDATES: usize = 20;
 
-/// How many of the latest stories the writer is told of.
+/// How many of the latest stories the writer is told of, and the words of
+/// which are not offered again: a word a story brought waits for its card,
+/// and until it opens would lead the candidates of every story after.
 pub const RECENT: i64 = 10;
 
 /// The fewest words in hand a story can be written in. Under it the writer
@@ -44,7 +46,8 @@ pub struct Slice {
     /// The formulas begun, in the pack's order.
     pub formulas: Vec<Formula>,
     /// What could be new, the words already in the deck first, then the
-    /// commonest of the language the learner does not hold.
+    /// commonest of the language the learner does not hold: words a story can
+    /// be about, and none that a recent one brought.
     pub candidates: Vec<Candidate>,
     /// The titles of the latest stories written for the learner, the newest
     /// first: what the next one is not to be about again.
@@ -166,8 +169,13 @@ pub async fn take(pool: &SqlitePool, now: DateTime<Utc>) -> Result<Slice, Unread
     let glosses = glosses(pool, &native.code).await?;
     let gloss = |lemma: &str| glosses.get(&pack::word_id(&target.code, lemma)).cloned();
 
+    // A word of grammar - "whether" - is learnt from a formula and from its
+    // card, not from a plot.
+    let brought = brought(pool).await?;
+    let tells = |lemma: &str| !lexicon.is_function_word(lemma) && !brought.contains(&lemma.to_lowercase());
     let mut candidates: Vec<Candidate> = waiting
         .iter()
+        .filter(|lemma| tells(lemma))
         .take(CANDIDATES)
         .map(|lemma| Candidate {
             lemma: lemma.clone(),
@@ -181,7 +189,7 @@ pub async fn take(pool: &SqlitePool, now: DateTime<Utc>) -> Result<Slice, Unread
         }
         // A word with a card is in hand or in the deck already; one the
         // lexicon cannot read in a sentence is no candidate for a story.
-        if carded.contains(&entry.lemma.to_lowercase()) || entry.lemma.chars().count() < 2 {
+        if carded.contains(&entry.lemma.to_lowercase()) || entry.lemma.chars().count() < 2 || !tells(&entry.lemma) {
             continue;
         }
         candidates.push(Candidate {
@@ -211,6 +219,22 @@ pub async fn take(pool: &SqlitePool, now: DateTime<Utc>) -> Result<Slice, Unread
         candidates,
         recent,
     })
+}
+
+/// The words the latest stories brought, lowercase: as new, whether or not
+/// the learner took them.
+async fn brought(pool: &SqlitePool) -> Result<HashSet<String>> {
+    let words: Vec<String> = sqlx::query_scalar(
+        "SELECT lower(json_extract(new.value, '$.word'))
+         FROM (SELECT body FROM material WHERE body IS NOT NULL ORDER BY id DESC LIMIT ?) AS story,
+              json_each(story.body, '$.new_words') AS new
+         WHERE json_extract(new.value, '$.word') IS NOT NULL",
+    )
+    .bind(RECENT)
+    .fetch_all(pool)
+    .await
+    .context("failed to read the words the latest stories brought")?;
+    Ok(words.into_iter().collect())
 }
 
 /// What the words mean in the learner's own language, by word id: a pack's

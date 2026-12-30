@@ -315,6 +315,41 @@ async fn without_a_key_the_desk_takes_writes_and_hands_back_and_its_tokens_cost_
     assert_ne!(next["id"], id);
     let (_, order) = call(&app, "POST", "/api/desk/take", None).await;
     assert!(order["request"]["prompt"].as_str().unwrap().contains(&format!("- {title}")), "{order}");
+
+    // Nor is it offered the words the last one brought, taken or not: they
+    // wait for their cards, and would lead the list story after story.
+    let brought: Vec<&str> = material["story"]["new_words"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|new| new["word"].as_str().unwrap())
+        .collect();
+    let offered = slice::take(&pool, Utc::now()).await.unwrap().candidates;
+    assert_eq!(offered.len(), slice::CANDIDATES);
+    for word in brought {
+        assert!(slice.candidates.iter().any(|candidate| candidate.lemma == word));
+        assert!(!offered.iter().any(|candidate| candidate.lemma == word), "{word} is offered again");
+    }
+}
+
+#[tokio::test]
+async fn a_story_is_offered_words_it_can_be_about() {
+    let (pool, _data) = learner().await;
+    let english = hilvan::lexicon::of("en").unwrap();
+    let slice = slice::take(&pool, Utc::now()).await.unwrap();
+    let held: std::collections::HashSet<&str> = slice.known.iter().map(String::as_str).collect();
+    let grammar: Vec<&str> = slice
+        .candidates
+        .iter()
+        .map(|candidate| candidate.lemma.as_str())
+        .filter(|lemma| english.is_function_word(lemma))
+        .collect();
+    assert!(grammar.is_empty(), "{grammar:?} is learnt from a formula, not from a plot");
+    let left_out = english
+        .entries()
+        .filter(|entry| english.is_function_word(&entry.lemma) && !held.contains(entry.lemma.as_str()))
+        .count();
+    assert!(left_out > 0, "the demo learner holds every word of grammar: this test proves nothing");
 }
 
 #[tokio::test]

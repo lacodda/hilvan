@@ -1,0 +1,39 @@
+# The words of English that hold a sentence together rather than say what it
+# is about: articles, pronouns, prepositions, conjunctions, the verbs of
+# grammar and the small adverbs. A story offers them as something new only
+# after every other word: "whether" is learnt from a formula, not from a
+# plot.
+#
+# Read by src/lexicon.rs and built into the binary. Written by hand, and
+# hilvan's own (MIT): the class is closed, so the list is short and does not
+# grow. Lemmas of lexicon.tsv - a test holds it to that - any number a line.
+
+# Articles, determiners and quantities.
+the a an this that another other each every either neither some any no all
+both such own same enough several few many much more most less least
+
+# Pronouns.
+I me my mine myself you your yours yourself he him his himself she her
+herself it its itself we us our ours ourselves they them their theirs
+themselves one oneself who whom whose which what whatever whichever whoever
+someone somebody something anyone anybody anything everyone everybody
+everything nobody nothing none
+
+# The verbs of grammar.
+be have do will can may might must shall should ought cannot
+
+# Prepositions.
+of in to for with on at by from about as into onto upon after before over
+under between among during without within through throughout against around
+behind below beneath beside besides beyond despite down up out off near since
+till until toward towards across along above than via per except versus
+unlike amid alongside
+
+# Conjunctions, and the adverbs that join like them.
+and or but nor if because though although while whereas unless whether when
+where why how whenever wherever however therefore thus hence moreover
+furthermore nevertheless nonetheless otherwise
+
+# Small adverbs.
+not so then there here just also too very even only still yet already quite
+rather else ever

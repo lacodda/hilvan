@@ -87,6 +87,8 @@ pub struct Lexicon {
     family_of: HashMap<usize, usize>,
     /// The words that are not words, by the place each is asked at.
     made_up: Vec<MadeUp>,
+    /// The entries that are grammar rather than subject: "the", "whether".
+    function_words: HashSet<usize>,
 }
 
 /// How a language is written, as far as reading a text needs: the rules in
@@ -154,6 +156,14 @@ pub enum BadFamily {
     Twice { line: usize, lemma: String },
     #[error("line {line} of the families is a family of one")]
     Alone { line: usize },
+}
+
+/// A list of function words that names what the lexicon does not hold.
+#[derive(Debug, thiserror::Error)]
+#[error("line {line} of the function words names {lemma:?}, which is not a lemma of the lexicon as it is written there")]
+pub struct BadFunctionWord {
+    line: usize,
+    lemma: String,
 }
 
 /// Why the words that are not words cannot be read.
@@ -228,6 +238,7 @@ impl Lexicon {
             families: Vec::new(),
             family_of: HashMap::new(),
             made_up: Vec::new(),
+            function_words: HashSet::new(),
         })
     }
 
@@ -336,6 +347,38 @@ impl Lexicon {
         }
         self.made_up = made_up;
         Ok(self)
+    }
+
+    /// The same lexicon, told which of its lemmas are the words of grammar:
+    /// `#` comments, then lemmas, any number a line.
+    ///
+    /// # Errors
+    ///
+    /// Fails on a word that is not a lemma of the lexicon as it writes it.
+    pub fn with_function_words(mut self, text: &str) -> Result<Self, BadFunctionWord> {
+        let mut words = HashSet::new();
+        for (index, line) in text.lines().enumerate().filter(|(_, line)| !line.starts_with('#')) {
+            for lemma in line.split_whitespace() {
+                let Some(&entry) = self.by_lemma.get(&lemma.to_lowercase()).filter(|&&entry| self.entries[entry].lemma == lemma) else {
+                    return Err(BadFunctionWord {
+                        line: index + 1,
+                        lemma: lemma.to_string(),
+                    });
+                };
+                words.insert(entry);
+            }
+        }
+        self.function_words = words;
+        Ok(self)
+    }
+
+    /// Whether a lemma is a word of grammar - an article, a pronoun, a
+    /// preposition - rather than one that says what a sentence is about.
+    #[must_use]
+    pub fn is_function_word(&self, lemma: &str) -> bool {
+        self.by_lemma
+            .get(&lemma.to_lowercase())
+            .is_some_and(|entry| self.function_words.contains(entry))
     }
 
     /// The words that are not words, by the place each is asked at.
@@ -464,6 +507,7 @@ const ENGLISH_LEXICON: &str = include_str!("../lexicons/en/lexicon.tsv");
 const ENGLISH_WRITING: &str = include_str!("../lexicons/en/reading.toml");
 const ENGLISH_FAMILIES: &str = include_str!("../lexicons/en/families.tsv");
 const ENGLISH_MADE_UP: &str = include_str!("../lexicons/en/made-up.tsv");
+const ENGLISH_FUNCTION_WORDS: &str = include_str!("../lexicons/en/function-words.txt");
 
 static ENGLISH: LazyLock<Lexicon> = LazyLock::new(|| {
     // Built into the binary and parsed by a test on every gate run, so a
@@ -477,6 +521,8 @@ static ENGLISH: LazyLock<Lexicon> = LazyLock::new(|| {
         .unwrap_or_else(|error| panic!("the English word families are malformed: {error}"))
         .with_made_up(ENGLISH_MADE_UP)
         .unwrap_or_else(|error| panic!("the made-up English words are malformed: {error}"))
+        .with_function_words(ENGLISH_FUNCTION_WORDS)
+        .unwrap_or_else(|error| panic!("the English function words are malformed: {error}"))
 });
 
 /// What a text of a language is read with, as one short string: the
@@ -508,6 +554,16 @@ pub fn of(language: &str) -> Option<&'static Lexicon> {
         "en" => Some(&ENGLISH),
         _ => None,
     }
+}
+
+/// The lemma a word's id names, as its lexicon writes it: `en:african` is
+/// "African". The id's own spelling for a word past the lexicon.
+#[must_use]
+pub fn lemma_of(id: &str) -> String {
+    let Some((language, lemma)) = id.split_once(':') else { return id.to_string() };
+    of(language)
+        .and_then(|lexicon| lexicon.entry(lemma))
+        .map_or_else(|| lemma.to_string(), |entry| entry.lemma.clone())
 }
 
 /// A word of a sentence, as it stands in it.
@@ -711,6 +767,22 @@ mod tests {
             assert!(english.entry(lemma).is_some(), "reading.toml names {lemma:?}, which the lexicon does not have");
         }
         assert!(english.is_abbreviation("mr"));
+    }
+
+    #[test]
+    fn the_words_of_grammar_are_told_from_the_words_of_a_subject() {
+        let english = of("en").unwrap();
+        for grammar in ["the", "I", "whether", "at", "so", "Whether"] {
+            assert!(english.is_function_word(grammar), "{grammar} is grammar");
+        }
+        for subject in ["home", "go", "like", "hope", "no such lemma"] {
+            assert!(!english.is_function_word(subject), "{subject} is not grammar");
+        }
+        let refused = Lexicon::parse("1\tgo\tɡoʊ\tgoes\n")
+            .unwrap()
+            .with_function_words("# a comment\ngo goes\n")
+            .unwrap_err();
+        assert!(refused.to_string().contains("line 2") && refused.to_string().contains("goes"), "{refused}");
     }
 
     #[test]
