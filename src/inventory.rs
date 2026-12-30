@@ -67,6 +67,19 @@ pub struct Item {
     pub made_up: bool,
 }
 
+impl Item {
+    fn made_up(word: String, one: &MadeUp) -> Self {
+        Self {
+            word,
+            lemma: one.word.clone(),
+            ipa: Some(one.ipa.clone()),
+            rank: one.place,
+            gloss: None,
+            made_up: true,
+        }
+    }
+}
+
 /// How far "I know it" can be trusted, by the words that are not words.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize)]
 pub struct Trust {
@@ -206,14 +219,7 @@ pub async fn run(pool: &SqlitePool, limit: usize) -> Result<Run> {
 
     let mut next = Vec::new();
     let mut levels: Vec<Reach> = LEVELS.iter().map(|&size| Reach { size, left: 0, known: 0 }).collect();
-    let made_up: &[MadeUp] = lexicon::of(&language).map(lexicon::Lexicon::made_up).unwrap_or_default();
-    let mut waiting: VecDeque<(String, &MadeUp)> = VecDeque::new();
-    for one in made_up {
-        let id = word_id(&language, &one.word);
-        if !claims.contains(id.as_str()) {
-            waiting.push_back((id, one));
-        }
-    }
+    let mut waiting = made_up_waiting(&language, &claims);
     for entry in lexicon::of(&language).into_iter().flat_map(lexicon::Lexicon::entries) {
         if entry.rank > REACH {
             break;
@@ -235,14 +241,7 @@ pub async fn run(pool: &SqlitePool, limit: usize) -> Result<Run> {
         while waiting.front().is_some_and(|(_, one)| one.place <= entry.rank) {
             let Some((word, one)) = waiting.pop_front() else { break };
             if entry.rank - one.place < NEAR && next.len() < limit {
-                next.push(Item {
-                    word,
-                    lemma: one.word.clone(),
-                    ipa: Some(one.ipa.clone()),
-                    rank: one.place,
-                    gloss: None,
-                    made_up: true,
-                });
+                next.push(Item::made_up(word, one));
             }
         }
         if next.len() < limit {
@@ -277,6 +276,17 @@ pub async fn run(pool: &SqlitePool, limit: usize) -> Result<Run> {
         known: i64::try_from(answers.values().filter(|known| **known).count()).unwrap_or(i64::MAX),
         trust,
     })
+}
+
+/// The made-up words of a language not answered yet, in the order they are
+/// asked in, each with its id.
+fn made_up_waiting(language: &str, answered: &HashSet<&str>) -> VecDeque<(String, &'static MadeUp)> {
+    lexicon::of(language)
+        .into_iter()
+        .flat_map(lexicon::Lexicon::made_up)
+        .map(|one| (word_id(language, &one.word), one))
+        .filter(|(id, _)| !answered.contains(id.as_str()))
+        .collect()
 }
 
 /// What a set of answers says of itself: each whether the word was known,

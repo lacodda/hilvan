@@ -23,6 +23,6 @@ Testing knowledge by translation or by a choice of four would measure the word i
 ## Consequences
 
 - An evening's thousand words are sixty-six longer: about two minutes.
-- A learner who had gone through part of the inventory before v0.15.0 is asked the made-up words of the part behind them first, in a row. Fifteen or twenty in a row that do not exist are easier to see through than one among fifteen; the share is then too low rather than too high, and it evens out as the run goes on.
+- A learner who had gone through part of the inventory before v0.15.0 is not asked the made-up words of the part behind them: a dozen in a row that do not exist see themselves through, and would say nothing of the yeses given a month ago. Their share is measured on what is left of the run, and said once ten have been asked; one who had finished the run has no share, and nothing is taken off their counts.
 - A new language needs its own list, or its counts go undiscounted.
 - The list is part of what the share measures: changing it changes what past answers mean, so words are added to it, not swapped.
