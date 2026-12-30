@@ -73,7 +73,7 @@ Everything comes from the environment; a `.env` file is read first, and `.env.ex
 
 ## Status
 
-**v0.14.0**, early, built for one learner: formulas for a Russian speaker, collocations and phrasal verbs, pairs of words you mix up, sittings that work out of reach, a reader that measures any book against what you know, and stories Claude writes in your own words. See the [CHANGELOG](https://github.com/lacodda/hilvan/blob/main/CHANGELOG.md) and the [ADRs](https://github.com/lacodda/hilvan/tree/main/docs/adr).
+**v0.15.0**, early, built for one learner: formulas for a Russian speaker, collocations and phrasal verbs, pairs of words you mix up, sittings that work out of reach, a reader that measures any book against what you know, stories Claude writes in your own words, and a note a week on how far you have come. See the [CHANGELOG](https://github.com/lacodda/hilvan/blob/main/CHANGELOG.md) and the [ADRs](https://github.com/lacodda/hilvan/tree/main/docs/adr).
 
 ## Documentation
 
