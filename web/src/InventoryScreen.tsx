@@ -2,7 +2,7 @@ import { use, useEffect, useRef, useState } from 'react'
 
 import { api, type InventoryItem, type InventoryRun } from '@/api'
 import { Shell } from '@/App'
-import { currentLevel, keyAnswer, nextRequest, ordinal, reachLine, stillToAsk, withdraw, type Op } from '@/inventory'
+import { afterword, currentLevel, keyAnswer, nextRequest, ordinal, reachLine, stillToAsk, tally, withdraw, type Op } from '@/inventory'
 import { levelName } from '@/words'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
@@ -104,6 +104,7 @@ export function InventoryScreen({ run, onLeave }: { run: Promise<InventoryRun>; 
   }, [])
 
   const last = given.at(-1)
+  const said = last && afterword(last.item, last.known)
 
   return (
     <Shell>
@@ -143,11 +144,12 @@ export function InventoryScreen({ run, onLeave }: { run: Promise<InventoryRun>; 
               I know it
             </Button>
           </div>
-          {/* The meaning of the word just answered, after the answer and
-              never before it: seen first, it would be the question. */}
-          {last?.item.gloss && (
+          {/* The meaning of the word just answered - or that it is no word -
+              after the answer and never before it: seen first, it would be
+              the question. */}
+          {said && (
             <p className="text-center text-base text-faint">
-              <span className="text-dim">{last.item.lemma}</span> - {last.item.gloss}
+              <span className="text-dim">{last.item.lemma}</span> - {said}
             </p>
           )}
         </section>
@@ -179,7 +181,7 @@ export function InventoryScreen({ run, onLeave }: { run: Promise<InventoryRun>; 
           </Button>
         ) : (
           <span className="text-base text-faint">
-            {server.answered > 0 ? `${server.answered} answered so far, ${server.known} you know` : 'Keys: right for yes, left for no'}
+            {server.answered > 0 ? tally(server) : 'Keys: right for yes, left for no'}
           </span>
         )}
         <Button onClick={onLeave} variant="link" className="text-base text-faint underline">

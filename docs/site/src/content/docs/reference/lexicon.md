@@ -37,6 +37,10 @@ They live in [`lexicons/en/families.tsv`](https://github.com/lacodda/hilvan/blob
 
 The Open English WordNet is licensed CC BY 4.0, and `families.tsv` is licensed **CC BY-SA 4.0** like the lexicon, with the wordnet's attribution in [`lexicons/en/README.md`](https://github.com/lacodda/hilvan/blob/main/lexicons/en/README.md).
 
+## Words that are not words
+
+[`lexicons/en/made-up.tsv`](https://github.com/lacodda/hilvan/blob/main/lexicons/en/made-up.tsv) holds the 333 [made-up words](/hilvan/guides/your-first-week/#words-that-are-not-words) the inventory asks among the real ones, each with the place it is asked at and how it would be said. They are real words of the lexicon begun with other sounds, by [`tools/lexicon/made_up.py`](https://github.com/lacodda/hilvan/blob/main/tools/lexicon/made_up.py); a candidate any of the sources below knows, or that sounds like a word or is a letter from a familiar one, is dropped. They are not in the lexicon: a text that holds one reads it as a word past the lexicon.
+
 ## Reading a text
 
 The [reader](/hilvan/guides/reading/) maps every running word of a text to the lemmas it can be, and needs a few rules of written English that a list of lemmas cannot say. They are data too, in [`lexicons/en/reading.toml`](https://github.com/lacodda/hilvan/blob/main/lexicons/en/reading.toml), built in with the lexicon:

@@ -18,6 +18,7 @@ const snapshot = (sewn: number, words: number, answers: number): Snapshot => ({
     ],
     waiting: 0,
     declared: 0,
+    doubtful: 0,
   },
   answers,
 })

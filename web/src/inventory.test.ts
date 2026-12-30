@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import type { InventoryItem } from '@/api'
-import { currentLevel, keyAnswer, MOST_AT_ONCE, nextRequest, ordinal, reachLine, stillToAsk, withdraw, type Op } from '@/inventory'
+import { afterword, currentLevel, keyAnswer, MOST_AT_ONCE, nextRequest, ordinal, reachLine, stillToAsk, tally, withdraw, type Op } from '@/inventory'
 
-const item = (rank: number, lemma = `w${rank}`): InventoryItem => ({ word: `en:${lemma}`, lemma, ipa: null, rank, gloss: null })
+const item = (rank: number, lemma = `w${rank}`): InventoryItem => ({ word: `en:${lemma}`, lemma, ipa: null, rank, gloss: null, made_up: false })
 const answer = (word: string, known = true): Op => ({ kind: 'answer', answer: { word, known } })
 
 describe('stillToAsk', () => {
@@ -72,6 +72,33 @@ describe('keyAnswer', () => {
     expect(keyAnswer('KeyN')).toBe('unknown')
     expect(keyAnswer('Backspace')).toBe('undo')
     expect(keyAnswer('KeyQ')).toBeNull()
+  })
+})
+
+describe('afterword', () => {
+  it('says what a word means, and nothing where nothing is known', () => {
+    expect(afterword({ ...item(1, 'house'), gloss: 'дом' }, true)).toBe('дом')
+    expect(afterword(item(1, 'house'), true)).toBeNull()
+  })
+
+  it('says of a made-up word that it is none, whichever way it was answered', () => {
+    const strelve = { ...item(6, 'strelve'), made_up: true }
+    expect(afterword(strelve, true)).toContain('not a word')
+    expect(afterword(strelve, false)).toBe('right, it is not a word')
+  })
+})
+
+describe('tally', () => {
+  const run = (guessed: number | null) => ({ answered: 1000, known: 600, trust: { asked: 60, claimed: 12, guessed } })
+
+  it('says how much of the yes is likely a guess', () => {
+    expect(tally(run(1 / 6))).toBe('1000 answered so far, 600 you know - about 100 of them guesses, by the made-up words')
+    expect(tally(run(1 / 600))).toContain('about 1 of them a guess,')
+  })
+
+  it('says nothing of guesses while there is nothing to say', () => {
+    expect(tally(run(null))).toBe('1000 answered so far, 600 you know')
+    expect(tally(run(0))).toBe('1000 answered so far, 600 you know')
   })
 })
 

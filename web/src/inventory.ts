@@ -7,7 +7,7 @@
  * not heard back about, and every answer from the server is read through it.
  */
 
-import type { InventoryAnswer, InventoryItem, Reach } from '@/api'
+import type { InventoryAnswer, InventoryItem, InventoryRun, Reach } from '@/api'
 
 /** Something to tell the server, in the order it happened. */
 export type Op = { kind: 'answer'; answer: InventoryAnswer } | { kind: 'undo'; word: string }
@@ -67,6 +67,25 @@ export function currentLevel(levels: readonly Reach[]): Reach | null {
 export function reachLine(reach: Reach): string {
   const through = reach.size - reach.left
   return `${through} of the commonest ${reach.size} gone through - ${reach.known} you know`
+}
+
+/**
+ * What is said of a word once it is answered: what it means, or that it is
+ * no word. Null for a real word nothing has a meaning for. Never shown
+ * before the answer - either would be the answer.
+ */
+export function afterword(item: InventoryItem, known: boolean): string | null {
+  if (!item.made_up) return item.gloss
+  return known
+    ? 'not a word. A few made-up ones go by, to tell how far "I know it" can be trusted'
+    : 'right, it is not a word'
+}
+
+/** How the run went so far: what was answered, and how much of the yes is likely a guess. */
+export function tally(run: Pick<InventoryRun, 'answered' | 'known' | 'trust'>): string {
+  const line = `${run.answered} answered so far, ${run.known} you know`
+  const guesses = Math.round(run.known * (run.trust.guessed ?? 0))
+  return guesses > 0 ? `${line} - about ${guesses} of them ${guesses === 1 ? 'a guess' : 'guesses'}, by the made-up words` : line
 }
 
 /** A rank as it is said: 1st, 22nd, 113th. */

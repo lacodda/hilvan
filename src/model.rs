@@ -30,6 +30,7 @@ use sqlx::{Row, SqlitePool};
 use crate::answer::Failure;
 use crate::breaks;
 use crate::import::{Chapter, Format};
+use crate::inventory;
 use crate::pack::{self, OwnKind};
 use crate::reading::{self, Written};
 use crate::scheduling::{Break, Direction, Kind, Rating, Scheduler, Source, Stitch};
@@ -39,11 +40,11 @@ use crate::words::{Held, Standing};
 
 /// The version of the file's shape. Read files of this one; a file of
 /// another is refused rather than guessed at.
-pub const FORMAT: u32 = 6;
+pub const FORMAT: u32 = 7;
 
 /// Where the JSON Schema of [`FORMAT`] is published, and what a file says
 /// it follows.
-pub const SCHEMA: &str = "https://lacodda.github.io/hilvan/schema/learner-model-6.json";
+pub const SCHEMA: &str = "https://lacodda.github.io/hilvan/schema/learner-model-7.json";
 
 /// A fictional learner, three weeks into English from Russian on the shipped
 /// pack: what `hilvan load-demo` loads, what the docs are shown with. Made by
@@ -215,6 +216,9 @@ pub struct VoiceChoice {
 pub struct Inventoried {
     pub word: String,
     pub known: bool,
+    /// Whether the word was made up: asked to tell how far a "known" can be
+    /// trusted.
+    pub made_up: bool,
     pub at: DateTime<Utc>,
 }
 
@@ -956,7 +960,7 @@ async fn read_belongings(pool: &SqlitePool, at: Option<DateTime<Utc>>) -> Result
         .collect::<Result<_>>()?;
 
     let mut inventory = Vec::new();
-    for row in sqlx::query("SELECT word_id, known, answered_at FROM inventory ORDER BY answered_at, word_id")
+    for row in sqlx::query("SELECT word_id, known, made_up, answered_at FROM inventory ORDER BY answered_at, word_id")
         .fetch_all(pool)
         .await
         .context("failed to read the inventory")?
@@ -966,6 +970,7 @@ async fn read_belongings(pool: &SqlitePool, at: Option<DateTime<Utc>>) -> Result
             inventory.push(Inventoried {
                 word: row.get("word_id"),
                 known: row.get::<i64, _>("known") == 1,
+                made_up: row.get::<i64, _>("made_up") == 1,
                 at: answered_at,
             });
         }
@@ -1243,9 +1248,10 @@ async fn write_belongings(tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>, model: &
             .with_context(|| format!("failed to write the voice of {}", voice.language))?;
     }
     for answer in &model.inventory {
-        sqlx::query("INSERT INTO inventory (word_id, known, answered_at) VALUES (?, ?, ?)")
+        sqlx::query("INSERT INTO inventory (word_id, known, made_up, answered_at) VALUES (?, ?, ?, ?)")
             .bind(&answer.word)
             .bind(answer.known)
+            .bind(answer.made_up)
             .bind(stamp(answer.at))
             .execute(&mut **tx)
             .await
@@ -1372,10 +1378,12 @@ pub async fn standing_at(pool: &SqlitePool, at: DateTime<Utc>) -> Result<Snapsho
             }),
     );
 
+    let mut standing = Standing::tally(&words);
+    standing.doubtful = inventory::trust(pool, Some(at)).await?.doubtful(standing.declared);
     Ok(Snapshot {
         at,
         progress,
-        words: Standing::tally(&words),
+        words: standing,
         answers: i64::try_from(
             model
                 .cards

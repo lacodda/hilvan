@@ -274,6 +274,8 @@ export interface Words {
   waiting: number
   /** Held on the learner's word alone: declared known and not asked since. */
   declared: number
+  /** How many of those are likely guesses, by the inventory's made-up words. */
+  doubtful: number
 }
 
 /** The formula next in line, and the parents it is waiting on. */
@@ -590,8 +592,20 @@ export interface InventoryItem {
   lemma: string
   /** How it sounds, IPA, when the lexicon has it. */
   ipa: string | null
-  /** Its place in the frequency list, 1 the commonest. */
+  /** Its place in the frequency list, 1 the commonest; for a made-up word, the place it is asked at. */
   rank: number
+  /** Not a word at all: said once it is answered, never before. */
+  made_up: boolean
+}
+
+/** How far "I know it" can be trusted, by the made-up words among the real. */
+export interface Trust {
+  /** Made-up words asked. */
+  asked: number
+  /** Those of them said to be known. */
+  claimed: number
+  /** The share of "I know it" that is likely a guess, 0 to 1; null while too few were asked to say. */
+  guessed: number | null
 }
 
 /** One level, and how far the inventory has gone through it. */
@@ -610,9 +624,10 @@ export interface InventoryRun {
   /** The next words to ask, commonest first. */
   next: InventoryItem[]
   levels: Reach[]
-  /** Answers given, either way. */
+  /** Answers given, either way, to words that are words. */
   answered: number
   known: number
+  trust: Trust
 }
 
 /** One answer of the inventory. */

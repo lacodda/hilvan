@@ -11,22 +11,22 @@ The material is not in it. Packs are files of their own and the lexicon is built
 
 The format is published as a JSON Schema (draft 2020-12):
 
-**[`https://lacodda.github.io/hilvan/schema/learner-model-6.json`](/hilvan/schema/learner-model-6.json)**
+**[`https://lacodda.github.io/hilvan/schema/learner-model-7.json`](/hilvan/schema/learner-model-7.json)**
 
 Every file names it in `$schema`, and every file hilvan writes follows it - the test suite checks each export against it. What the schema refuses, `hilvan import` refuses too; import also checks what a schema cannot say: nothing listed twice, and every language the file names is one it lists. A change that would make a reader of this format misread a file is a new format, with a schema of its own.
 
 <!-- historical versions -->
-Format 6 (from v0.12.0) marks an answer `heard` when it was said aloud in an audio lesson and graded afterwards, and carries `lesson_minutes`; format 5 (from v0.11.0) added cards of kind `pair`, phrases as words and `swapped` on typed turns; format 4 (from v0.10.0) keeps a text in `chapters` and gives it an `author` and a `source`; format 3 (from v0.9.0) added `texts` and `picks`; format 2 (from v0.7.0) added `breaks`.
+Format 7 (from v0.15.0) marks the inventory's [made-up words](/hilvan/guides/your-first-week/#words-that-are-not-words) `made_up`; format 6 (from v0.12.0) marked an answer `heard` when it was said aloud in an audio lesson and graded afterwards, and added `lesson_minutes`; format 5 (from v0.11.0) added cards of kind `pair`, phrases as words and `swapped` on typed turns; format 4 (from v0.10.0) keeps a text in `chapters` and gives it an `author` and a `source`; format 3 (from v0.9.0) added `texts` and `picks`; format 2 (from v0.7.0) added `breaks`.
 <!-- /historical versions -->
 
-hilvan reads only the format it writes, so a file of an earlier format is refused; their schemas stay published at [`learner-model-5.json`](/hilvan/schema/learner-model-5.json), [`learner-model-4.json`](/hilvan/schema/learner-model-4.json), [`learner-model-3.json`](/hilvan/schema/learner-model-3.json), [`learner-model-2.json`](/hilvan/schema/learner-model-2.json) and [`learner-model-1.json`](/hilvan/schema/learner-model-1.json) for anything that reads such files.
+hilvan reads only the format it writes, so a file of an earlier format is refused; their schemas stay published at [`learner-model-6.json`](/hilvan/schema/learner-model-6.json), [`learner-model-5.json`](/hilvan/schema/learner-model-5.json), [`learner-model-4.json`](/hilvan/schema/learner-model-4.json), [`learner-model-3.json`](/hilvan/schema/learner-model-3.json), [`learner-model-2.json`](/hilvan/schema/learner-model-2.json) and [`learner-model-1.json`](/hilvan/schema/learner-model-1.json) for anything that reads such files.
 
 ## What is in it
 
 ```json
 {
-  "$schema": "https://lacodda.github.io/hilvan/schema/learner-model-6.json",
-  "format": 6,
+  "$schema": "https://lacodda.github.io/hilvan/schema/learner-model-7.json",
+  "format": 7,
   "exported_at": "2026-10-12T15:00:00Z",
   "as_of": "2026-10-12T15:00:00Z",
   "app": { "name": "hilvan", "version": "0.11.0" },
@@ -64,7 +64,7 @@ hilvan reads only the format it writes, so a file of an earlier format is refuse
   "anchors": [{ "word": "en:home", "sentence": { "language": "en", "text": "I am at home." } }],
   "own_words": [{ "language": "en", "kind": "verb", "native": "<its meaning>", "target": "cook", "created_at": "2026-09-20T19:10:00Z" }],
   "voices": [],
-  "inventory": [{ "word": "en:house", "known": true, "at": "2026-09-18T18:52:04Z" }],
+  "inventory": [{ "word": "en:house", "known": true, "made_up": false, "at": "2026-09-18T18:52:04Z" }],
   "breaks": [{ "from": "2026-09-25T19:30:00Z", "until": "2026-09-29T07:00:00Z" }],
   "texts": [
     {
@@ -98,7 +98,7 @@ hilvan reads only the format it writes, so a file of an earlier format is refuse
 | `reviews` | Every answer, oldest first. `source` is `asked` - the tutor asked and the learner answered - or `declared`, a yes in the inventory, which moves the card like an *easy* and is not counted as an answer. |
 | `attempts` | The turns typed for a said formula: what was asked, the answer it was read against, what was typed and what failed - `formula`, `order` or `word` - and `swapped`: the words typed in place of others, each `[expected word id, typed word id]`, kept when both are lemmas of the lexicon and share none. Two lemmas swapped twice open a `pair` card; the card holds no row of its own, the turns say what the pair is. |
 | `anchors` | The sentence each word is heard in, by its text. |
-| `inventory` | Every answer of the inventory, yes and no. |
+| `inventory` | Every answer of the inventory, yes and no. `made_up` marks a word that is not one, asked to tell how far a yes can be trusted. |
 | `texts` | The texts the learner reads, whole: chapters of paragraphs of sentences - a book's chapters as its source names them, one chapter for anything else - who wrote it and the link it came from where known, how it came in, where the learner stopped (the paragraph through the whole text) and whether they said they had read it. |
 | `picks` | The words taken into the deck from a sentence of a text, by the sentence's text: the sentence is one the word was met in, and it outlives the text. |
 | `breaks` | The breaks taken, earliest first: the stretches the schedule's clock stood still. `until` is `null` for one still going on. They do not overlap, only the last may lack an end, and none holds an asked answer - one may start at the moment of the last answer, which is how an absence is counted afterwards. |

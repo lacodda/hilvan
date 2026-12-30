@@ -27,6 +27,10 @@ A word you know starts **sewn**, and the levels on Today count it at once. It is
 
 A word's meaning is shown after you answer, never before: the question is whether you know the word, and a translation on the screen would answer it for you.
 
+### Words that are not words
+
+Every fifteen words or so, one goes by that is not a word: *strelve*, *glorld*, *prystery* - spelt and said as English is, and in no dictionary of it. The tutor says so as soon as you have answered. They are there because a thumb going through a thousand words says yes to some it only half knows, and nothing in a yes tells which. How often you "know" a word nobody can know is how often you say yes to a guess; once ten have gone by, the tutor says how many of your yeses are likely guesses, and counts [your level](/hilvan/reference/progress/) without them. The schedule is not touched: a word you guessed at comes loose the first time a sentence asks it.
+
 The commonest thousand go by in an evening. The run goes on to the 5,000 level when you want it to; it is not something to finish before starting.
 
 ## A sitting

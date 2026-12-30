@@ -59,6 +59,18 @@ pub fn level(rank: u32) -> Option<u32> {
     LEVELS.into_iter().find(|level| rank <= *level)
 }
 
+/// A word that is not one: spelt and said as the language does, and in no
+/// dictionary of it. What the inventory tells a guess by.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MadeUp {
+    /// The rank it is asked at, in among the lemmas.
+    pub place: u32,
+    pub word: String,
+    /// The transcription, IPA: every word beside it has one, and a word
+    /// without would give itself away.
+    pub ipa: String,
+}
+
 /// A language's lemmas, with the lookups the tutor needs.
 #[derive(Debug)]
 pub struct Lexicon {
@@ -73,6 +85,8 @@ pub struct Lexicon {
     families: Vec<Vec<usize>>,
     /// Entry -> the family it is in, as an index into `families`.
     family_of: HashMap<usize, usize>,
+    /// The words that are not words, by the place each is asked at.
+    made_up: Vec<MadeUp>,
 }
 
 /// How a language is written, as far as reading a text needs: the rules in
@@ -142,6 +156,17 @@ pub enum BadFamily {
     Alone { line: usize },
 }
 
+/// Why the words that are not words cannot be read.
+#[derive(Debug, thiserror::Error)]
+pub enum BadMadeUp {
+    #[error("line {line} of the made-up words is not `place<TAB>word<TAB>ipa`: {text:?}")]
+    Malformed { line: usize, text: String },
+    #[error("line {line} of the made-up words: {word:?} is a word of the lexicon")]
+    AWord { line: usize, word: String },
+    #[error("line {line} of the made-up words: {word:?} does not come after the one before it")]
+    OutOfOrder { line: usize, word: String },
+}
+
 /// A line of a lexicon file that cannot be read.
 #[derive(Debug, thiserror::Error)]
 #[error("line {line} of the lexicon is not `rank<TAB>lemma<TAB>ipa<TAB>forms`: {text:?}")]
@@ -202,6 +227,7 @@ impl Lexicon {
             writing: Writing::default(),
             families: Vec::new(),
             family_of: HashMap::new(),
+            made_up: Vec::new(),
         })
     }
 
@@ -260,6 +286,68 @@ impl Lexicon {
         self.families = families;
         self.family_of = family_of;
         Ok(self)
+    }
+
+    /// The same lexicon, with its words that are not words: `#` comments,
+    /// then one a line - the place it is asked at, the word, how it sounds.
+    ///
+    /// # Errors
+    ///
+    /// Fails on a line that is not three tab-separated fields, on a word the
+    /// lexicon knows as a spelling of a real one - a learner who said they
+    /// know it would be told they guessed - and on places out of order.
+    pub fn with_made_up(mut self, text: &str) -> Result<Self, BadMadeUp> {
+        let mut made_up: Vec<MadeUp> = Vec::new();
+        for (index, line) in text.lines().enumerate() {
+            let line = line.trim_end_matches('\r');
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let number = index + 1;
+            let malformed = || BadMadeUp::Malformed {
+                line: number,
+                text: line.to_string(),
+            };
+            let mut fields = line.split('\t');
+            let (Some(place), Some(word), Some(ipa), None) = (fields.next(), fields.next(), fields.next(), fields.next()) else {
+                return Err(malformed());
+            };
+            let place: u32 = place.parse().map_err(|_| malformed())?;
+            if word.is_empty() || ipa.is_empty() {
+                return Err(malformed());
+            }
+            if !self.lemmas_of(word).is_empty() {
+                return Err(BadMadeUp::AWord {
+                    line: number,
+                    word: word.to_string(),
+                });
+            }
+            if made_up.iter().any(|one| one.place >= place || one.word == word) {
+                return Err(BadMadeUp::OutOfOrder {
+                    line: number,
+                    word: word.to_string(),
+                });
+            }
+            made_up.push(MadeUp {
+                place,
+                word: word.to_string(),
+                ipa: ipa.to_string(),
+            });
+        }
+        self.made_up = made_up;
+        Ok(self)
+    }
+
+    /// The words that are not words, by the place each is asked at.
+    #[must_use]
+    pub fn made_up(&self) -> &[MadeUp] {
+        &self.made_up
+    }
+
+    /// Whether `word` is one of them.
+    #[must_use]
+    pub fn is_made_up(&self, word: &str) -> bool {
+        self.made_up.iter().any(|one| one.word == word)
     }
 
     /// The family a lemma is in, commonest first and the lemma among them;
@@ -375,6 +463,7 @@ impl Lexicon {
 const ENGLISH_LEXICON: &str = include_str!("../lexicons/en/lexicon.tsv");
 const ENGLISH_WRITING: &str = include_str!("../lexicons/en/reading.toml");
 const ENGLISH_FAMILIES: &str = include_str!("../lexicons/en/families.tsv");
+const ENGLISH_MADE_UP: &str = include_str!("../lexicons/en/made-up.tsv");
 
 static ENGLISH: LazyLock<Lexicon> = LazyLock::new(|| {
     // Built into the binary and parsed by a test on every gate run, so a
@@ -386,6 +475,8 @@ static ENGLISH: LazyLock<Lexicon> = LazyLock::new(|| {
         .with_writing(writing)
         .with_families(ENGLISH_FAMILIES)
         .unwrap_or_else(|error| panic!("the English word families are malformed: {error}"))
+        .with_made_up(ENGLISH_MADE_UP)
+        .unwrap_or_else(|error| panic!("the made-up English words are malformed: {error}"))
 });
 
 /// What a text of a language is read with, as one short string: the
@@ -709,6 +800,46 @@ mod tests {
         // learner can read off a word.
         let city: Vec<&str> = english.family("city").iter().map(|entry| entry.lemma.as_str()).collect();
         assert!(!city.contains(&"urban"), "{city:?}");
+    }
+
+    #[test]
+    fn the_made_up_words_are_nobody_s_and_give_nothing_away() {
+        let lexicon = of("en").unwrap();
+        let made_up = lexicon.made_up();
+        assert!(made_up.len() > 300, "{} words for five thousand", made_up.len());
+        for one in made_up {
+            assert!(lexicon.parts(&one.word).is_empty(), "{} reads as a word", one.word);
+            assert!(!one.ipa.is_empty(), "{} has no transcription, and the words around it do", one.word);
+            assert!(one.word.chars().all(|letter| letter.is_ascii_lowercase()), "{}", one.word);
+        }
+        let last = made_up.last().unwrap().place;
+        assert!(last <= LEVELS[LEVELS.len() - 1], "the last is asked at {last}, past the end of the run");
+    }
+
+    #[test]
+    fn a_made_up_word_the_lexicon_knows_is_refused() {
+        let made = Lexicon::parse(SMALL)
+            .unwrap()
+            .with_made_up("# place, word, sound\n1\tstrelve\tstɹɛlv\n3\tglorld\tɡlɝld\n")
+            .unwrap();
+        assert_eq!(
+            made.made_up().iter().map(|one| (one.place, one.word.as_str())).collect::<Vec<_>>(),
+            [(1, "strelve"), (3, "glorld")]
+        );
+        assert!(made.is_made_up("glorld") && !made.is_made_up("go"));
+
+        let form = Lexicon::parse(SMALL).unwrap().with_made_up("1\twent\twɛnt\n").unwrap_err();
+        assert!(matches!(form, BadMadeUp::AWord { line: 1, .. }), "a form of a word is a word: {form}");
+        let order = Lexicon::parse(SMALL).unwrap().with_made_up("3\tstrelve\tx\n3\tglorld\tx\n").unwrap_err();
+        assert!(matches!(order, BadMadeUp::OutOfOrder { line: 2, .. }), "{order}");
+        let twice = Lexicon::parse(SMALL).unwrap().with_made_up("3\tstrelve\tx\n4\tstrelve\tx\n").unwrap_err();
+        assert!(matches!(twice, BadMadeUp::OutOfOrder { line: 2, .. }), "{twice}");
+        for bare in ["1\tstrelve\n", "1\tstrelve\t\n", "one\tstrelve\tx\n"] {
+            assert!(
+                matches!(Lexicon::parse(SMALL).unwrap().with_made_up(bare).unwrap_err(), BadMadeUp::Malformed { .. }),
+                "{bare:?}"
+            );
+        }
     }
 
     #[test]

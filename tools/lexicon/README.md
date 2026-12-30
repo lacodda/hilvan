@@ -18,6 +18,15 @@ needs only the standard library:
 python tools/lexicon/families.py    # writes lexicons/en/families.tsv
 ```
 
+`made_up.py` writes `lexicons/en/made-up.tsv` - the words that are not words,
+asked by the inventory among the real ones - from `lexicon.tsv`, held against
+every source that would know a word if it were one. It too needs only the
+standard library:
+
+```sh
+python tools/lexicon/made_up.py     # writes lexicons/en/made-up.tsv
+```
+
 The database, the treebank and the dictionary are downloaded at pinned commits
 into `tools/lexicon/.cache/` on the first run, the wordnet at its edition. wordfreq's data is frozen (the
 project is in sunset), so the same inputs give the same file: a change to

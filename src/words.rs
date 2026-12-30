@@ -20,6 +20,7 @@ use hilvan_core::cover::Hold;
 use serde::Serialize;
 use sqlx::{Row, SqlitePool};
 
+use crate::inventory;
 use crate::lexicon::{self, LEVELS};
 use crate::pack::{self, word_id};
 use crate::reading;
@@ -115,6 +116,9 @@ pub struct Standing {
     /// since. Counted in the levels, and said apart, because a level is only
     /// as honest as the words in it.
     pub declared: i64,
+    /// How many of those are likely guesses, by how the learner answered the
+    /// inventory's made-up words; 0 while too few were asked to say.
+    pub doubtful: i64,
 }
 
 /// One word's card, as the standing counts it.
@@ -131,8 +135,9 @@ pub struct Held {
 }
 
 impl Standing {
-    /// The standing a set of word cards makes. `waiting` is left at zero for
-    /// the caller: it is about the queue, not about the cards.
+    /// The standing a set of word cards makes. `waiting` and `doubtful` are
+    /// left at zero for the caller: they are about the queue and about the
+    /// learner's answers, not about the cards.
     #[must_use]
     pub fn tally(cards: &[Held]) -> Self {
         let mut counts = Counts::default();
@@ -159,6 +164,7 @@ impl Standing {
             levels,
             waiting: 0,
             declared,
+            doubtful: 0,
         }
     }
 }
@@ -543,9 +549,11 @@ pub async fn standing(pool: &SqlitePool) -> Result<Standing> {
         });
     }
 
+    let tally = Standing::tally(&held);
     Ok(Standing {
         waiting: i64::try_from(waiting(pool).await?.len()).unwrap_or(i64::MAX),
-        ..Standing::tally(&held)
+        doubtful: inventory::trust(pool, None).await?.doubtful(tally.declared),
+        ..tally
     })
 }
 

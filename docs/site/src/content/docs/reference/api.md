@@ -198,6 +198,7 @@ Today's queue: formulas, then words, then pairs. In each, everything due for rev
 | `words.levels[]` | array | The [levels](/hilvan/reference/lexicon/#levels): `size` lemmas of the language, and how many of the learner's words in it are basted and sewn - the pack's and those declared known in the inventory. Cumulative. |
 | `words.waiting` | integer | Words met in a sentence, not started, and not in today's queue: what later days will open. |
 | `words.declared` | integer | Words held on the learner's word alone: declared known and not asked since. Counted in the levels. |
+| `words.doubtful` | integer | How many of the `declared` are likely guesses, by the inventory's [made-up words](#inventory). `0` until ten of them have been asked. |
 | `next` | object \| null | The first formula of the pack's sequence that has not started and is not opening today; `null` once every formula has. |
 | `next.waits_for` | array | Its [parents](/hilvan/reference/packs/#parents) not yet sewn, each with its `stitch`. Empty when it waits only for a day with room for a new formula. |
 | `as_of` | string (RFC 3339) | When the server read this. A copy the device keeps for a sitting out of reach says how old it is. |
@@ -715,18 +716,23 @@ The commonest words of the language being learnt, each asked once: do you know i
 ```json
 {
   "language": "en",
-  "next": [{ "word": "en:african", "lemma": "African", "ipa": "ˈæfɹəkən", "rank": 1301, "gloss": "<what it means>" }],
+  "next": [
+    { "word": "en:african", "lemma": "African", "ipa": "ˈæfɹəkən", "rank": 1301, "gloss": "<what it means>", "made_up": false }
+  ],
   "levels": [
     { "size": 1000, "left": 0, "known": 758 },
     { "size": 2000, "left": 694, "known": 854 },
     { "size": 5000, "left": 3694, "known": 854 }
   ],
   "answered": 1294,
-  "known": 854
+  "known": 854,
+  "trust": { "asked": 86, "claimed": 9, "guessed": 0.06 }
 }
 ```
 
 `gloss` is what the word means in the learner's own language, or `null` when the pack's glossary has no line for it. The app shows it after the answer, never before.
+
+`made_up` marks a word that is [not a word](/hilvan/guides/your-first-week/#words-that-are-not-words): one is asked for every fifteen real ones, `rank` being the place it is asked at, and the app says so after the answer. It has no card, and neither `answered`, `known` nor the levels count it. `trust` is what those answers say of the real ones: how many made-up words were `asked`, how many were `claimed` to be known, and `guessed` - the part of the `known` that is likely a guess, by the standard correction for guessing: *f(1 - h) / (h(1 - f))*, where *h* is the share of real words said to be known and *f* that of the made-up. `null` until ten have been asked.
 
 `left` is how many words of the level are still to be asked; a word already being learnt in the drill is not asked. The run goes as far as the 5,000 level. `language` is `null` before a pack is loaded; `levels` is empty for a language hilvan has no lexicon for.
 

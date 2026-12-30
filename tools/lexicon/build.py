@@ -19,8 +19,6 @@ import re
 import sys
 import urllib.request
 
-import wordfreq
-
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 CACHE = HERE / ".cache"
@@ -313,6 +311,10 @@ HEADER = """\
 
 
 def main() -> None:
+    # Here rather than at the top: made_up.py reads the same sources with the
+    # standard library alone.
+    import wordfreq
+
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default=str(ROOT / "lexicons/en/lexicon.tsv"))
     parser.add_argument("--size", type=int, default=10_000)

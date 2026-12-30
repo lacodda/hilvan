@@ -8,15 +8,23 @@
 //! at once, and checked when a sentence brings the word (see
 //! [`crate::scheduling::Source`]). A no is kept as well, so the run never
 //! asks it again. A thousand words is an evening.
+//!
+//! A learner who goes through a thousand words at a thumb's rhythm says yes
+//! to some they only half know, and nothing in a yes tells which. So the run
+//! asks a word that is not one now and then - "strelve", spelt and said as
+//! the language does and in no dictionary of it. How often those are known
+//! is how often the learner says yes to a guess, and that corrects what is
+//! told of the rest: see [`Trust`]. This is how the Yes/No tests of
+//! vocabulary have measured since Meara and Buxton, 1987.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use anyhow::{Context as _, Result};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
 
-use crate::lexicon::{self, LEVELS};
+use crate::lexicon::{self, LEVELS, MadeUp};
 use crate::pack::{self, word_id};
 use crate::study;
 
@@ -27,6 +35,15 @@ pub const REACH: u32 = LEVELS[LEVELS.len() - 1];
 /// How many words one read of the run hands out: enough for the screen to
 /// stay a few dozen ahead of the learner's thumb.
 pub const BATCH: usize = 50;
+
+/// How far past its place a made-up word may still be asked. Its neighbours
+/// all behind the learner, it is not asked at all: a screen of nothing but
+/// made-up words would be a screen that explains itself.
+const NEAR: u32 = 15;
+
+/// How many made-up words have to be asked before anything is said of them:
+/// one yes in three is a slip of the thumb, one in ten a habit.
+pub const ENOUGH: i64 = 10;
 
 /// A word the run asks about.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -45,6 +62,52 @@ pub struct Item {
     /// answered, never before: a meaning on the screen turns "do I know
     /// this?" into "do I recognise the translation?".
     pub gloss: Option<String>,
+    /// Whether it is made up. Told to the screen so that it can say so once
+    /// the word is answered, and - as the meaning - never before.
+    pub made_up: bool,
+}
+
+/// How far "I know it" can be trusted, by the words that are not words.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize)]
+pub struct Trust {
+    /// Made-up words asked.
+    pub asked: i64,
+    /// Those of them the learner said they know.
+    pub claimed: i64,
+    /// The share of "I know it" said of real words that is likely a guess,
+    /// from 0 to 1; `None` before [`ENOUGH`] made-up words are asked.
+    pub guessed: Option<f64>,
+}
+
+impl Trust {
+    /// What the answers say: `known` real words of `answered`, `claimed`
+    /// made-up ones of `asked`.
+    ///
+    /// The learner holds a share of the words, and says yes to a word they
+    /// do not hold as often as to one that nobody can: of the yeses the
+    /// correction for guessing leaves `(h - f) / (1 - f)` of all the words,
+    /// where `h` is the share known and `f` the share claimed. The rest of
+    /// the yeses are guesses.
+    #[must_use]
+    #[allow(clippy::cast_precision_loss)]
+    pub fn of(answered: i64, known: i64, asked: i64, claimed: i64) -> Self {
+        let guessed = (asked >= ENOUGH).then(|| {
+            if known <= 0 || answered <= 0 {
+                return 0.0;
+            }
+            let (h, f) = (known as f64 / answered as f64, claimed as f64 / asked as f64);
+            if f >= h { 1.0 } else { f * (1.0 - h) / (h * (1.0 - f)) }
+        });
+        Self { asked, claimed, guessed }
+    }
+
+    /// How many of `declared` words, held on the learner's word alone, are
+    /// likely guesses. None while there is not [`ENOUGH`] to say it by.
+    #[must_use]
+    #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+    pub fn doubtful(&self, declared: i64) -> i64 {
+        self.guessed.map_or(0, |share| (declared as f64 * share).round() as i64)
+    }
 }
 
 /// One level, and how far the run has gone through it.
@@ -59,7 +122,7 @@ pub struct Reach {
 }
 
 /// Where the inventory stands, and what it asks next.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Run {
     /// The language being learnt; `None` before a pack is loaded.
     pub language: Option<String>,
@@ -68,10 +131,12 @@ pub struct Run {
     pub next: Vec<Item>,
     /// The levels, and how far the run has gone through each.
     pub levels: Vec<Reach>,
-    /// Answers given, either way.
+    /// Answers given, either way, to words that are words.
     pub answered: i64,
     /// Answers that were "I know it".
     pub known: i64,
+    /// What the made-up words say of those answers.
+    pub trust: Trust,
 }
 
 /// One answer, as the screen sends it.
@@ -97,7 +162,9 @@ pub enum Refused {
 /// gone.
 ///
 /// A word the learner is already learning - started in the drill - is not
-/// asked: the drill knows more about it than a yes would say.
+/// asked: the drill knows more about it than a yes would say. A made-up word
+/// is asked before the first word still to be asked at its place or a little
+/// past it.
 ///
 /// # Errors
 ///
@@ -110,18 +177,24 @@ pub async fn run(pool: &SqlitePool, limit: usize) -> Result<Run> {
             levels: Vec::new(),
             answered: 0,
             known: 0,
+            trust: Trust::default(),
         });
     };
     let prefix = format!("{language}:");
 
-    let answers: HashMap<String, bool> = sqlx::query_as::<_, (String, bool)>("SELECT word_id, known FROM inventory WHERE substr(word_id, 1, ?) = ?")
+    let given: Vec<(String, bool, bool)> = sqlx::query_as("SELECT word_id, known, made_up FROM inventory WHERE substr(word_id, 1, ?) = ?")
         .bind(i64::try_from(prefix.len()).unwrap_or(i64::MAX))
         .bind(&prefix)
         .fetch_all(pool)
         .await
-        .context("failed to read the inventory")?
-        .into_iter()
+        .context("failed to read the inventory")?;
+    let trust = trust_of(given.iter().map(|(_, known, made_up)| (*known, *made_up)));
+    let answers: HashMap<String, bool> = given
+        .iter()
+        .filter(|(_, _, made_up)| !made_up)
+        .map(|(word, known, _)| (word.clone(), *known))
         .collect();
+    let claims: HashSet<&str> = given.iter().filter(|(_, _, made_up)| *made_up).map(|(word, _, _)| word.as_str()).collect();
     let learning: HashSet<String> = sqlx::query_scalar("SELECT subject_id FROM card WHERE kind = 'word' AND state != 'new' AND substr(subject_id, 1, ?) = ?")
         .bind(i64::try_from(prefix.len()).unwrap_or(i64::MAX))
         .bind(&prefix)
@@ -133,6 +206,14 @@ pub async fn run(pool: &SqlitePool, limit: usize) -> Result<Run> {
 
     let mut next = Vec::new();
     let mut levels: Vec<Reach> = LEVELS.iter().map(|&size| Reach { size, left: 0, known: 0 }).collect();
+    let made_up: &[MadeUp] = lexicon::of(&language).map(lexicon::Lexicon::made_up).unwrap_or_default();
+    let mut waiting: VecDeque<(String, &MadeUp)> = VecDeque::new();
+    for one in made_up {
+        let id = word_id(&language, &one.word);
+        if !claims.contains(id.as_str()) {
+            waiting.push_back((id, one));
+        }
+    }
     for entry in lexicon::of(&language).into_iter().flat_map(lexicon::Lexicon::entries) {
         if entry.rank > REACH {
             break;
@@ -148,17 +229,34 @@ pub async fn run(pool: &SqlitePool, limit: usize) -> Result<Run> {
                 level.known += 1;
             }
         }
-        if !asked && next.len() < limit {
+        if asked {
+            continue;
+        }
+        while waiting.front().is_some_and(|(_, one)| one.place <= entry.rank) {
+            let Some((word, one)) = waiting.pop_front() else { break };
+            if entry.rank - one.place < NEAR && next.len() < limit {
+                next.push(Item {
+                    word,
+                    lemma: one.word.clone(),
+                    ipa: Some(one.ipa.clone()),
+                    rank: one.place,
+                    gloss: None,
+                    made_up: true,
+                });
+            }
+        }
+        if next.len() < limit {
             next.push(Item {
                 word: id,
                 lemma: entry.lemma.clone(),
                 ipa: entry.ipa.clone(),
                 rank: entry.rank,
                 gloss: None,
+                made_up: false,
             });
         }
     }
-    for item in &mut next {
+    for item in next.iter_mut().filter(|item| !item.made_up) {
         item.gloss = sqlx::query_scalar(
             "SELECT g.text FROM gloss g JOIN pack p ON p.id = g.pack_id
              WHERE g.word_id = ? AND p.target = ? ORDER BY p.loaded_at, p.id LIMIT 1",
@@ -177,11 +275,45 @@ pub async fn run(pool: &SqlitePool, limit: usize) -> Result<Run> {
         next,
         answered: i64::try_from(answers.len()).unwrap_or(i64::MAX),
         known: i64::try_from(answers.values().filter(|known| **known).count()).unwrap_or(i64::MAX),
+        trust,
     })
 }
 
+/// What a set of answers says of itself: each whether the word was known,
+/// and whether it was made up.
+fn trust_of(answers: impl Iterator<Item = (bool, bool)>) -> Trust {
+    let (mut answered, mut known, mut asked, mut claimed) = (0, 0, 0, 0);
+    for (yes, made_up) in answers {
+        let (all, yeses) = if made_up { (&mut asked, &mut claimed) } else { (&mut answered, &mut known) };
+        *all += 1;
+        *yeses += i64::from(yes);
+    }
+    Trust::of(answered, known, asked, claimed)
+}
+
+/// How far the learner's "I know it" can be trusted, by the answers of the
+/// inventory given by `at`; all of them when left out.
+///
+/// # Errors
+///
+/// Fails when the database rejects the query.
+pub async fn trust(pool: &SqlitePool, at: Option<DateTime<Utc>>) -> Result<Trust> {
+    let mut answers = Vec::new();
+    for (known, made_up, answered_at) in sqlx::query_as::<_, (bool, bool, String)>("SELECT known, made_up, answered_at FROM inventory")
+        .fetch_all(pool)
+        .await
+        .context("failed to read the answers of the inventory")?
+    {
+        if at.is_none_or(|at| study::parse_stamp(&answered_at).is_ok_and(|given| given <= at)) {
+            answers.push((known, made_up));
+        }
+    }
+    Ok(trust_of(answers.into_iter()))
+}
+
 /// Takes answers, in the order given: a yes declares the word known on its
-/// card, a no is only kept. One transaction for all of them.
+/// card, a no is only kept - and so is either answer to a made-up word. One
+/// transaction for all of them.
 ///
 /// An answer to a word already answered, or already being learnt, changes
 /// nothing - a screen that sends the same answer twice after a dropped
@@ -193,7 +325,15 @@ pub async fn run(pool: &SqlitePool, limit: usize) -> Result<Run> {
 /// fails when the database rejects a statement.
 pub async fn answer(pool: &SqlitePool, answers: &[Answer], now: DateTime<Utc>) -> Result<(), Refused> {
     let language = pack::language_being_learnt(pool).await?;
+    let made_up = |word: &str| {
+        word.split_once(':')
+            .filter(|(code, _)| Some(*code) == language.as_deref())
+            .is_some_and(|(code, word)| lexicon::of(code).is_some_and(|lexicon| lexicon.is_made_up(word)))
+    };
     for answer in answers {
+        if made_up(&answer.word) {
+            continue;
+        }
         let lemma = answer
             .word
             .split_once(':')
@@ -206,21 +346,23 @@ pub async fn answer(pool: &SqlitePool, answers: &[Answer], now: DateTime<Utc>) -
 
     let mut tx = pool.begin().await.context("failed to open a transaction")?;
     for answer in answers {
+        let made_up = made_up(&answer.word);
         let taken = sqlx::query(
-            "INSERT INTO inventory (word_id, known, answered_at)
-             SELECT ?1, ?2, ?3
+            "INSERT INTO inventory (word_id, known, answered_at, made_up)
+             SELECT ?1, ?2, ?3, ?4
              WHERE NOT EXISTS (SELECT 1 FROM card WHERE kind = 'word' AND subject_id = ?1 AND state != 'new')
              ON CONFLICT (word_id) DO NOTHING",
         )
         .bind(&answer.word)
         .bind(answer.known)
         .bind(now.to_rfc3339())
+        .bind(made_up)
         .execute(&mut *tx)
         .await
         .context("failed to keep an answer of the inventory")?
         .rows_affected()
             == 1;
-        if taken && answer.known {
+        if taken && answer.known && !made_up {
             study::declare(&mut tx, &answer.word, now).await?;
         }
     }
@@ -230,7 +372,8 @@ pub async fn answer(pool: &SqlitePool, answers: &[Answer], now: DateTime<Utc>) -
 
 /// Takes an answer back: the run asks the word again, and a yes leaves the
 /// word's card as it was before it - new for a word a pack teaches, gone for
-/// one only the declaration had made a card for.
+/// one only the declaration had made a card for. A made-up word never had a
+/// card.
 ///
 /// Taking back an answer never given is not an error: the learner wanted it
 /// gone, and it is.
@@ -242,14 +385,14 @@ pub async fn answer(pool: &SqlitePool, answers: &[Answer], now: DateTime<Utc>) -
 /// statement.
 pub async fn undo(pool: &SqlitePool, word: &str, now: DateTime<Utc>) -> Result<(), Refused> {
     let mut tx = pool.begin().await.context("failed to open a transaction")?;
-    let known: Option<bool> = sqlx::query_scalar("SELECT known FROM inventory WHERE word_id = ?")
+    let given: Option<(bool, bool)> = sqlx::query_as("SELECT known, made_up FROM inventory WHERE word_id = ?")
         .bind(word)
         .fetch_optional(&mut *tx)
         .await
         .context("failed to read an answer of the inventory")?;
-    let Some(known) = known else { return Ok(()) };
+    let Some((known, made_up)) = given else { return Ok(()) };
 
-    if known && !study::take_back(&mut tx, word, now).await? {
+    if known && !made_up && !study::take_back(&mut tx, word, now).await? {
         return Err(Refused::Asked(word.to_string()));
     }
 
@@ -368,6 +511,109 @@ order = 1
         let ranks: Vec<u32> = run.next.iter().map(|item| item.rank).collect();
         assert_eq!(ranks, vec![1, 2, 3, 4, 5]);
         assert_eq!(run.levels.iter().map(|level| level.left).collect::<Vec<_>>(), vec![1000, 2000, 5000]);
+    }
+
+    /// The first made-up word of English and the place it is asked at.
+    fn first_made_up() -> (String, u32) {
+        let one = &lexicon::of("en").unwrap().made_up()[0];
+        (word_id("en", &one.word), one.place)
+    }
+
+    #[tokio::test]
+    async fn a_made_up_word_is_asked_at_its_place_and_looks_like_the_rest() {
+        let pool = pool().await;
+        let asked = run(&pool, 200).await.unwrap().next;
+        let made_up: Vec<&Item> = asked.iter().filter(|item| item.made_up).collect();
+        assert!((10..=15).contains(&made_up.len()), "{} made-up words among two hundred", made_up.len());
+        assert!(asked.is_sorted_by_key(|item| item.rank), "each in its place");
+        assert!(
+            made_up.iter().all(|item| item.ipa.is_some() && item.gloss.is_none()),
+            "nothing but its answer tells it from a word"
+        );
+        assert_eq!((made_up[0].word.clone(), made_up[0].rank), first_made_up());
+    }
+
+    #[tokio::test]
+    async fn an_answer_to_a_made_up_word_is_kept_and_declares_nothing() {
+        let pool = pool().await;
+        let (word, _) = first_made_up();
+        answer(&pool, &[said(&word, true), said("en:house", true)], at(0)).await.unwrap();
+
+        let after = run(&pool, 200).await.unwrap();
+        assert_eq!((after.answered, after.known), (1, 1), "a made-up word is no word answered");
+        assert_eq!((after.trust.asked, after.trust.claimed), (1, 1));
+        assert_eq!(after.trust.guessed, None, "one is no measure");
+        assert!(after.next.iter().all(|item| item.word != word), "asked once, as any other");
+        assert_eq!(stitch(&pool, &word).await, None, "nothing to hold");
+
+        undo(&pool, &word, at(0)).await.expect("it is taken back as any other");
+        let after = run(&pool, 200).await.unwrap();
+        assert_eq!(after.trust.asked, 0);
+        assert!(after.next.iter().any(|item| item.word == word));
+    }
+
+    #[tokio::test]
+    async fn a_place_left_behind_asks_its_made_up_word_no_more() {
+        let pool = pool().await;
+        // Every real word of the first hundred answered before there were
+        // made-up ones: what a stand brings to this version.
+        let real: Vec<Answer> = run(&pool, 110)
+            .await
+            .unwrap()
+            .next
+            .iter()
+            .filter(|item| !item.made_up && item.rank <= 100)
+            .map(|item| said(&item.word, true))
+            .collect();
+        answer(&pool, &real, at(0)).await.unwrap();
+        let next = run(&pool, 50).await.unwrap().next;
+        assert!(next.iter().all(|item| item.rank + NEAR > 100), "nothing from far behind: {next:?}");
+        assert!(next.iter().take(3).any(|item| !item.made_up), "and the run opens on words: {next:?}");
+    }
+
+    #[test]
+    fn a_yes_is_worth_what_the_made_up_words_say_it_is() {
+        assert_eq!(Trust::of(900, 700, 9, 9).guessed, None, "too few to say anything by");
+        assert_eq!(Trust::of(900, 700, 60, 0).guessed, Some(0.0), "never known, never guessed");
+        assert_eq!(Trust::of(0, 0, 20, 5).guessed, Some(0.0), "no yes, no guess");
+        assert_eq!(
+            Trust::of(100, 20, 50, 25).guessed,
+            Some(1.0),
+            "said of half the words nobody has, and of a fifth of the rest"
+        );
+
+        // Half the words held, and one in five of the others guessed: 0.6
+        // said known, of which 0.1 are guesses.
+        let trust = Trust::of(1000, 600, 50, 10);
+        let guessed = trust.guessed.unwrap();
+        assert!((guessed - 1.0 / 6.0).abs() < 1e-9, "{guessed}");
+        assert_eq!(trust.doubtful(600), 100);
+        assert_eq!(Trust::default().doubtful(600), 0, "nothing said, nothing doubted");
+    }
+
+    #[tokio::test]
+    async fn the_words_held_on_a_guesser_s_word_are_told_apart() {
+        let pool = pool().await;
+        let batch: Vec<Answer> = run(&pool, 300)
+            .await
+            .unwrap()
+            .next
+            .iter()
+            .enumerate()
+            // Yes to every other word, and to every other made-up one.
+            .map(|(index, item)| said(&item.word, index % 2 == 0))
+            .collect();
+        answer(&pool, &batch, at(1)).await.unwrap();
+        let trust = trust(&pool, None).await.unwrap();
+        assert!(trust.asked >= ENOUGH && trust.guessed.unwrap() > 0.0, "{trust:?}");
+        let standing = crate::words::standing(&pool).await.unwrap();
+        assert_eq!(standing.doubtful, trust.doubtful(standing.declared));
+        assert!(standing.doubtful > 0 && standing.doubtful <= standing.declared, "{standing:?}");
+        assert_eq!(
+            super::trust(&pool, Some(at(0))).await.unwrap(),
+            Trust::default(),
+            "the day before, nothing was asked"
+        );
     }
 
     #[tokio::test]

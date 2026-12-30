@@ -54,7 +54,7 @@ async fn tutor() -> (SqlitePool, tempfile::TempDir) {
 }
 
 fn schema() -> jsonschema::Validator {
-    let text = std::fs::read_to_string(root().join("docs/site/public/schema/learner-model-6.json")).expect("the schema should be in the docs");
+    let text = std::fs::read_to_string(root().join("docs/site/public/schema/learner-model-7.json")).expect("the schema should be in the docs");
     let schema: Json = serde_json::from_str(&text).expect("the schema should be JSON");
     jsonschema::options()
         .should_validate_formats(true)
@@ -158,7 +158,9 @@ async fn inventory_to(pool: &SqlitePool, dice: &mut Dice, to: u32, now: &mut Dat
             .take_while(|item| item.rank <= to)
             .map(|item| inventory::Answer {
                 word: item.word.clone(),
-                known: dice.chance(knows(item.rank)),
+                // An honest thumb, and a thumb all the same: one made-up
+                // word in a dozen goes by as known.
+                known: dice.chance(if item.made_up { 0.08 } else { knows(item.rank) }),
             })
             .collect();
         if batch.is_empty() {
