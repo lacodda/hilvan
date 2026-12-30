@@ -151,11 +151,32 @@ def main() -> None:
         known.add(word.split("(")[0].lower())
         said.add(to_ipa(phones).replace("ˈ", "").replace("ˌ", ""))
 
+    # A word that has been asked is asked again: the share of yeses is
+    # compared with last month's, so the list changes only where a word
+    # turned out to be one, or near one.
+    kept: dict[int, tuple[int, str, str]] = {}
+    out = pathlib.Path(args.out)
+    if out.exists():
+        for line in out.read_text(encoding="utf-8").splitlines():
+            if line and not line.startswith("#"):
+                place, word, ipa = line.split("\t")
+                if word in known or word in STRUCK or near(word, familiar):
+                    print(f"{word} is a word now, or near one", file=sys.stderr)
+                else:
+                    kept[(int(place) - 1) // EVERY] = (int(place), word, ipa)
+
     made: list[tuple[int, str, str]] = []
     rests: set[str] = set()
     used: dict[str, int] = {letters: 0 for letters, _, _ in BEGINNINGS}
+    for _, word, _ in kept.values():
+        letters = CONSONANTS.match(word).group()
+        rests.add(word[len(letters) :])
+        used[letters] += 1
     for block in range(REACH // EVERY):
         first = block * EVERY + 1
+        if block in kept:
+            made.append(kept[block])
+            continue
         # Made from the words around the place it is asked at, so it is no
         # longer and no rarer in shape than its neighbours. The very
         # commonest are too short to begin otherwise and be nobody's word:
@@ -189,7 +210,6 @@ def main() -> None:
         used[letters] += 1
         made.append((first + number(f"place {word}") % EVERY, word, ipa))
 
-    out = pathlib.Path(args.out)
     with out.open("w", encoding="utf-8", newline="\n") as file:
         file.write(HEADER.format(reach=REACH, esdb=ESDB_COMMIT[:12], cmudict=CMUDICT_COMMIT[:12], oewn=OEWN_EDITION))
         for place, word, ipa in made:

@@ -71,6 +71,7 @@ write	writer writing
 turn	turner
 hold	holder holding
 money	monetary
+night	nightly
 system	systematic systematically
 free	freely
 head	header heading
@@ -81,7 +82,6 @@ report	reporter reporting
 lose	loser
 order	ordering orderly
 line	liner
-night	nightly
 plan	planning planner
 hour	hourly
 month	monthly
@@ -114,6 +114,7 @@ study	student
 form	formation
 break	breaker
 kind	kindness kindly
+program	programmer
 fact	factual
 actually	actual
 hit	hitter
@@ -125,8 +126,8 @@ allow	allowance
 deal	dealer dealing dealership
 begin	beginning beginner
 act	action actor
-whole	wholly
 check	checker
+whole	wholly
 understand	understanding understandable
 create	creative creation creature creator creativity
 speak	speaker
@@ -149,7 +150,6 @@ human	humanity humanitarian
 sell	seller
 stand	standard standing stance standardize
 information	inform informative informant
-program	programmer
 drive	driver driving
 price	pricing
 pass	passage passing
@@ -238,6 +238,7 @@ effect	effective effectively effectiveness
 common	commonly
 train	training trainer trainee
 sex	sexual sexy sexually sexuality
+practice	practical practically
 comment	commentary
 industry	industrial
 education	educational educate educator
@@ -249,16 +250,20 @@ brother	brotherhood
 individual	individually
 performance	perform performer
 mine	miner
+organization	organize organizer organizational
 sense	sensitive sensor sensation sensitivity sensible sensory sensational sensibility
 similar	similarly similarity
 drink	drinking drinker
 perfect	perfectly perfection
 trust	trustee
+color	coloring
 style	stylist
 score	scorer
 explain	explanation
 exist	existence existent existential
 publish	publication publisher
+center	central
+realize	realization
 private	privately
 dead	deadly
 election	elect electoral electorate elector
@@ -291,6 +296,7 @@ gun	gunner
 protect	protection protective protector
 deep	deeply
 treat	treatment
+fly	flier
 box	boxer
 trade	trading trader
 fund	funding
@@ -328,7 +334,6 @@ announce	announcement announcer
 amazing	amazingly
 culture	cultural culturally
 represent	representative representation
-central	center
 blood	bloody
 hair	hairy
 section	sectional
@@ -360,7 +365,7 @@ president	presidential presidency preside
 arrive	arrival
 worth	worthy
 roll	roller
-energy	energetic
+energy	energetic energize
 specific	species specifically
 legal	legally
 machine	machinery
@@ -371,16 +376,16 @@ recent	recently
 interview	interviewer
 fill	filling filler
 refer	reference referee referral
-practice	practical practically
 science	scientist
 seat	seating
 handle	handler
-collection	collect collector
+collection	collect collector collectible
 structure	structural
 hospital	hospitalize
 partner	partnership
 tour	tourist tourism
 except	exception exceptional exceptionally
+honor	honorable honorary
 crime	criminal
 park	parking
 fish	fishery
@@ -416,11 +421,13 @@ Christian	Christianity
 fair	fairly fairness
 capital	capitalism capitalist capitalize
 involve	involvement
+recognize	recognition
 agent	agency
 challenge	challenger
 bear	bearing bearer
 deliver	delivery
 introduce	introduction introductory
+employee	employ employment employer
 memory	memorize
 maintain	maintenance
 absolutely	absolute
@@ -434,6 +441,7 @@ suffer	suffering
 travel	traveling traveler
 copy	copying
 worry	worrying
+labor	laborer
 replace	replacement
 conference	confer
 regular	regularly
@@ -478,9 +486,10 @@ injury	injure
 investment	invest investor
 luck	lucky luckily
 recommend	recommendation
-analysis	analyze analyst
+behavior	behavioral
 administration	administrative administer
 necessary	necessarily necessity
+analysis	analyze analyst analytical
 literally	literal
 feed	feeding feeder
 achieve	achievement
@@ -492,7 +501,7 @@ theory	theorist
 distance	distant
 glad	gladly
 refuse	refusal
-organization	organize organizer organizational
+cast	caster
 communication	communicate
 element	elementary
 primary	primarily
@@ -556,9 +565,9 @@ resident	residence residential reside residency
 critical	criticism critic criticize critically
 digital	digit digitally
 mental	mentally mentality
-realize	realization
 advance	advancement
 length	lengthy
+theater	theatrical
 prefer	preference
 survey	surveyor
 command	commander commandment
@@ -603,10 +612,10 @@ reflect	reflective
 expand	expansion
 bomb	bombing bomber
 joint	jointly
-color	coloring
 mail	mailing
 tend	tender tendency
 trend	trendy
+category	categorize
 weak	weakness
 settle	settlement settler
 declare	declaration
@@ -615,13 +624,13 @@ slightly	slight
 unique	uniquely
 violence	violent violently
 solid	solidify
-honor	honorable honorary
 mad	madness
 assist	assistant assistance
 suspect	suspicion suspicious
 mess	messy
 regulation	regulate regulatory regulator
 initial	initially
+neighbor	neighborhood
 novel	novelist
 gather	gathering
 bowl	bowler
@@ -661,7 +670,6 @@ bright	brightness brightly
 minimum	minimize
 fault	faulty
 illegal	illegally
-behavior	behavioral
 suddenly	sudden
 terrible	terribly
 appropriate	appropriately
@@ -684,7 +692,6 @@ distribution	distribute distributor
 scientific	scientifically
 minor	minority
 swim	swimmer
-employ	employment employer employee
 volunteer	voluntary voluntarily
 recover	recovery
 relative	relatively
@@ -699,13 +706,13 @@ demonstrate	demonstration demonstrator
 attract	attractive attraction
 expose	exposure
 experiment	experimental experimentation
+install	installation installment
 confidence	confident confidential confidentiality
 submit	submission
 essential	essentially essence
 suicide	suicidal
 explore	exploration
 cream	creamy
-install	installation installment
 pitch	pitcher
 freeze	freezer
 observe	observation observer
@@ -798,11 +805,13 @@ export	exporter
 resistance	resist resistant
 constant	constantly
 bible	biblical
+offense	offensive offend offender
 alcohol	alcoholic
 brilliant	brilliantly
 electronic	electronics electron
 legislation	legislative legislature
 bat	batter
+acknowledge	acknowledgment
 electric	electrical electricity
 preserve	preservation
 reverse	reversal
@@ -827,7 +836,6 @@ silence	silent silently
 temple	temporal
 stable	stability
 automatically	automatic
-recognize	recognition
 sink	sinking
 rough	roughly
 narrow	narrowly
@@ -842,7 +850,7 @@ predict	prediction
 charity	charitable
 loose	loosely
 ceremony	ceremonial
-symbol	symbolic symbolism
+symbol	symbolic symbolize symbolism
 resolve	resolution
 boundary	bound
 vast	vastly
@@ -859,7 +867,6 @@ translate	translation translator
 cloud	cloudy
 Arab	Arabic
 transform	transformation transformer
-neighbor	neighborhood
 pipe	piper
 horror	horrify
 temporary	temporarily
@@ -868,7 +875,6 @@ sin	sinner
 amendment	amend
 transition	transit transitional
 mood	moody
-theater	theatrical
 smooth	smoothly
 atmosphere	atmospheric
 innocent	innocence
@@ -877,15 +883,18 @@ impressive	impression impress
 occupy	occupation occupational occupant
 enhance	enhancement
 mechanism	mechanical mechanics
+apologize	apology
 assessment	assess
 vacation	vacancy vacant vacate
 integrate	integration integral integer
+inquiry	inquire
 racist	racism
 clothing	clothe
 disaster	disastrous
 dominate	dominant dominance dominion domination
 ridiculous	ridicule ridiculously
 recruit	recruitment recruiter
+scare	scary
 imply	implication implicate
 narrative	narrator narrate
 grave	gravity
@@ -896,7 +905,7 @@ rapid	rapidly
 breed	breeding breeder
 sustain	sustainable sustainability
 sail	sailor
-adapt	adaptation adaptive adapter
+adapt	adaptation adapter adaptive
 enforcement	enforce
 formal	formally
 curious	curiosity
@@ -927,7 +936,7 @@ butter	butt
 dismiss	dismissal
 dive	diver
 modify	modification
-specialist	specialize
+specialist	specialize specialization
 constitution	constitutional constitute constituent
 juice	juicy
 restrict	restriction restrictive
@@ -969,8 +978,8 @@ radical	radically
 confuse	confusion
 borrow	borrower
 virgin	virginity
+medal	medalist
 punishment	punish
-inquiry	inquire
 destination	destine
 poison	poisonous
 progressive	progressively
@@ -998,8 +1007,10 @@ coordinate	coordinator coordination
 tower	tow
 intellectual	intellect
 affiliate	affiliation
+fulfill	fulfillment
 evaluate	evaluation
 comprehensive	comprehend comprehension
+humor	humorous
 absence	absent
 cruise	cruiser
 exhaust	exhaustion
@@ -1015,7 +1026,7 @@ moderate	moderately moderator moderation
 inspector	inspection inspect
 exceed	excessive
 ski	skier
-offense	offensive offend offender
+authorize	authorization
 colony	colonial
 disturb	disturbance
 drill	drilling
@@ -1036,7 +1047,6 @@ correspond	correspondent correspondence
 collaboration	collaborate collaborative collaborator
 steady	steadily
 bust	buster
-apologize	apology
 sand	sandy
 diversity	diverse diversify
 embarrass	embarrassment
@@ -1067,6 +1077,7 @@ extract	extraction
 grind	grinder
 spectrum	spectral
 prompt	promptly
+icon	iconic
 scholarship	scholar scholarly
 seize	seizure
 pirate	piracy
@@ -1082,7 +1093,7 @@ supplement	supplemental
 conspiracy	conspire
 strict	strictly
 activate	activation
-fulfill	fulfillment
+emphasize	emphasis
 peaceful	peacefully
 phenomenon	phenomenal
 gamble	gambler
@@ -1090,6 +1101,7 @@ induce	induction
 quantity	quantitative quantify
 tactic	tactical
 boil	boiler
+jewelry	jewel
 condemn	condemnation
 chaos	chaotic
 bump	bumper
@@ -1121,6 +1133,7 @@ pronounce	pronunciation
 casual	casually
 verify	verification
 feminist	feminism
+graphic	graphics graph graphical
 outdoor	outdoors
 unexpected	unexpectedly
 anchor	anchorage
@@ -1148,14 +1161,12 @@ transmit	transmission transmitter
 vaccine	vaccination vaccinate
 tragedy	tragic
 radiation	radiate radiant radiator
-emphasis	emphasize
 suburb	suburban
 excitement	excite
 reinforce	reinforcement
 disclose	disclosure
 bacteria	bacterial
 congressional	congress
-humor	humorous
 subscribe	subscription subscriber
 depict	depiction
 delegate	delegation
@@ -1169,7 +1180,7 @@ metropolitan	metropolis
 lobby	lobbyist
 skate	skater
 wander	wanderer
-counsel	counseling counselor
+counsel	counselor counseling
 province	provincial
 migration	migrant migrate
 diabetes	diabetic
@@ -1183,6 +1194,7 @@ distinction	distinguish
 compile	compilation compiler
 accommodation	accommodate
 confess	confession
+endorse	endorsement
 infinite	infinity infinitely
 realistic	realism
 trauma	traumatic
@@ -1211,10 +1223,10 @@ mud	muddy
 bankruptcy	bankrupt
 decorate	decoration decorative decor
 descend	descent descendant
+enroll	enrollment
 gentle	gently
 console	consolation
 prosecution	prosecutor prosecute
-jewelry	jewel
 injection	inject
 communist	communism
 molecule	molecular
@@ -1241,16 +1253,17 @@ brew	brewer brewery
 cinema	cinematic
 ambition	ambitious
 sculpture	sculpt sculptor
+align	alignment
 dodge	dodger
 inhabitant	inhabit
 thoroughly	thorough
 manipulate	manipulation
 configuration	configure
+bark	barker
 tolerance	tolerate tolerant
 weave	weaver
 precede	precedent
 inevitable	inevitably
-bark	barker
 simulation	simulate simulator
 fur	furry
 hostile	hostility hostilities
@@ -1348,7 +1361,6 @@ cultivate	cultivation
 mutation	mutant
 detain	detainee
 mortal	mortality
-enrollment	enroll
 profound	profoundly
 reproduce	reproduction reproductive
 complement	complementary
@@ -1373,7 +1385,7 @@ orphan	orphanage
 buffer	buff
 hesitate	hesitation
 allergy	allergic
-Baptist	baptism baptize
+Baptist	baptize baptism
 penetrate	penetration
 verbal	verb
 prosperity	prosperous
@@ -1382,6 +1394,7 @@ geometry	geometric
 renovation	renovate
 volcano	volcanic
 aspire	aspiration
+intern	internship
 exempt	exemption
 imprisonment	imprison
 deprive	deprivation
@@ -1409,6 +1422,7 @@ prestigious	prestige
 repay	repayment
 relocate	relocation
 adhere	adhesive
+enclose	enclosure
 solicitor	solicit
 censorship	censor
 orchestra	orchestrate
@@ -1435,6 +1449,7 @@ vibration	vibrant vibrate
 deport	deportation
 obesity	obese
 reluctant	reluctantly
+kidnapping	kidnap
 atheist	atheism
 grease	greasy
 contaminate	contamination
@@ -1455,20 +1470,20 @@ enlighten	enlightenment
 contradict	contradiction contradictory
 acquaintance	acquaint
 mitigate	mitigation
-alignment	align
 cosmic	cosmos
 ecological	ecology
 fertility	fertile
+skeptical	skepticism
 inhibit	inhibitor inhibition
 inconvenience	inconvenient
 floral	flora
-kidnapping	kidnap
 maternal	maternity
 resurrection	resurrect
 supper	sup
 accredit	accreditation
 persecution	persecute
 demolish	demolition
+legalize	legalization
 mediate	mediation mediator
 thirsty	thirst
 insecurity	insecure
@@ -1495,6 +1510,7 @@ procurement	procure
 deduction	deduct
 resonance	resonate
 alp	alpine
+generalize	generalization
 fabricate	fabrication
 eruption	erupt
 archaeological	archaeology archaeologist
@@ -1525,7 +1541,6 @@ delusion	delusional
 physiology	physiological
 segregation	segregate
 impeachment	impeach
-generalize	generalization
 endowment	endow
 immerse	immersion
 abdominal	abdomen
@@ -1536,6 +1551,7 @@ anarchist	anarchy
 fluctuation	fluctuate
 converge	convergence
 ambiguous	ambiguity
+modernize	modernization
 turbulence	turbulent
 evict	eviction
 synonymous	synonym

@@ -49,6 +49,19 @@ CAPITAL_TAGS = WORD_TAGS | {"n/demonym", "aj/demonym"}
 # rest of a contraction some of its sources split ("don" of "don't").
 NOT_WORDS = {"don"}
 
+# Entries that would be counted for somebody else: "to welsh" is a rarity
+# beside "Welsh", and a frequency list does not tell them apart.
+NOT_ENTRIES = {("welsh", "v")}
+
+# Forms that are a word of their own: "graphics" is not two or more of
+# "graphic", nor is "dialogue" the British for "dialog", whatever a list of
+# spellings says.
+OWN_WORDS = {"graphics", "dialogue", "blonde"}
+
+# The largest size another country's spelling may come from. Past it the
+# pairs are of words nobody reads: "cree" for "cere".
+MAX_ELSEWHERE = 60
+
 # How many times a form has to be seen in the treebank before what the
 # treebank says about it is trusted over a guess.
 TREEBANK_MIN = 3
@@ -81,9 +94,13 @@ def parse_esdb(path: pathlib.Path) -> dict[str, Lemma]:
     """Lemmas by their lowercase key, from the English Speller Database.
 
     A block is a headword and its lines; a line whose headword is `-` adds
-    forms at another size. Kept: dictionary words at size 70 or below in the
-    American spelling (the voices and the transcription are American, and a
-    lemma has one spelling), and their forms at the same sizes.
+    forms at another size. A word spelt in more than one way has a line for
+    each spelling, the headword's and the forms' alike, marked with whose it
+    is. Kept: dictionary words at size 70 or below in the American spelling
+    (the voices and the transcription are American, and a lemma has one
+    spelling), and their forms at the same sizes - with the first choices of
+    the other Englishes among them, headword and all: a text that says
+    "neighbour" says "neighbor".
     """
     lemmas: dict[str, Lemma] = {}
     current: Lemma | None = None
@@ -107,9 +124,17 @@ def parse_esdb(path: pathlib.Path) -> dict[str, Lemma]:
         if not match:
             continue
         head, tag, forms = match.group(1), match.group(2), match.group(3) or ""
+        if variant and not american(variant):
+            # Another spelling of the block's word: a form of it when it is
+            # a country's own, a slip or a rarity otherwise.
+            if current is not None and level <= MAX_ELSEWHERE and elsewhere(variant):
+                spellings = [] if head == "-" else [head]
+                spellings += filter(None, map(first_alternative, split_forms(forms)))
+                current.forms.update(word.lower() for word in spellings if LOWER.match(word.lower()) and "'" not in word)
+            continue
         if head != "-":
             current = None
-            if level > MAX_LEVEL or (variant and not american(variant)):
+            if level > MAX_LEVEL or (head, tag) in NOT_ENTRIES:
                 continue
             if LOWER.match(head) and tag in WORD_TAGS:
                 pass
@@ -141,8 +166,18 @@ def parse_esdb(path: pathlib.Path) -> dict[str, Lemma]:
 
 def american(variant: str) -> bool:
     """Whether a spelling-variant prefix - "A B", "AV", "B C", "A. B. C" -
-    marks the American spelling of choice rather than a lesser variant."""
-    return any(tag in ("A", "A=", "A.") for tag in variant.split())
+    marks the American spelling of choice rather than a lesser variant.
+
+    "_" is a word spelt in more than one way whatever the country: "_: so"
+    beside a lesser "sos". Its first choice is everybody's.
+    """
+    return any(tag in ("A", "A=", "A.", "_", "_=", "_.") for tag in variant.split())
+
+
+def elsewhere(variant: str) -> bool:
+    """Whether a spelling-variant prefix marks the first choice of British,
+    Canadian or Australian English."""
+    return any(tag in ("B", "B=", "B.", "Z", "Z=", "Z.", "C", "C=", "C.", "D", "D=", "D.") for tag in variant.split())
 
 
 def split_forms(forms: str) -> list[str]:
@@ -332,7 +367,8 @@ def main() -> None:
     claims: dict[str, set[str]] = collections.defaultdict(set)
     for key, lemma in lemmas.items():
         for form in lemma.forms:
-            claims[form].add(key)
+            if form == key or form not in OWN_WORDS:
+                claims[form].add(key)
 
     freq = wordfreq.get_frequency_dict("en")
     evidence: dict[str, float] = collections.defaultdict(float)
@@ -365,7 +401,14 @@ def main() -> None:
             print(f"{form:12} {wordfreq.zipf_frequency(form, 'en'):5.2f} {shares}")
         return
 
-    ranked = sorted(totals.items(), key=lambda item: (-item[1], item[0]))[: args.size]
+    # A lemma that has shipped stays, wherever it falls: a learner may have a
+    # card on it, and a card on a word nobody knows is a card that cannot be
+    # asked.
+    shipped = {line.split("\t")[1].lower() for line in (ROOT / "lexicons/en/lexicon.tsv").read_text(encoding="utf-8").splitlines() if not line.startswith("#")}
+    if lost := shipped - totals.keys():
+        sys.exit(f"these lemmas have shipped and are gone: {', '.join(sorted(lost))}")
+    ranked = sorted(totals.items(), key=lambda item: (-item[1], item[0]))
+    ranked = ranked[: args.size] + [item for item in ranked[args.size :] if item[0] in shipped]
     out = pathlib.Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("w", encoding="utf-8", newline="\n") as file:

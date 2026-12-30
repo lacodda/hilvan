@@ -147,7 +147,7 @@ suddenly	вдруг, внезапно
 
 One line a lemma, written as the lexicon writes it (`I`, `Monday`); `#` starts a comment. A gloss is the commonest senses, commonest first: senses apart with `; `, words of one sense with `, `. A word the pack teaches keeps its own `[[word]]` gloss - the sense its sentences use - and the glossary says what every other word means. A glossary need not cover the whole lexicon: a word without a gloss is shown without one.
 
-The glossary of `en-from-ru` glosses all ten thousand lemmas of the English lexicon. It was written once by a language model from the list of lemmas, and is corrected by hand since: it is edited, not generated again.
+The glossary of `en-from-ru` glosses every lemma of the English lexicon. It was written once by a language model from the list of lemmas, and is corrected by hand since: it is edited, not generated again.
 
 The same `target` in two formulas is one sentence. It has one translation and one set of words, and the loader holds the two formulas to that.
 

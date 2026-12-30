@@ -125,7 +125,7 @@ Today's queue: formulas, then words, then pairs. In each, everything due for rev
     },
     {
       "kind": "word",
-      "word": { "id": "en:home", "lemma": "home", "gloss": "...", "ipa": "hoʊm", "rank": 150, "level": 1000, "contexts": ["..."] },
+      "word": { "id": "en:home", "lemma": "home", "gloss": "...", "ipa": "hoʊm", "rank": 151, "level": 1000, "contexts": ["..."] },
       "stitch": "new",
       "is_new": true,
       "due": "2026-09-03T09:00:00Z",

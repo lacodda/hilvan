@@ -3,7 +3,7 @@ title: Lexicon and levels
 description: The list of English words hilvan ranks words by - the 1k, 2k and 5k levels, the forms that let a pack mark "went" as "go", the transcriptions, and where it all comes from.
 ---
 
-A lexicon is what hilvan knows about the words of a language, as opposed to what a pack teaches. For English it is ten thousand lemmas, commonest first, each with the forms it takes and how it sounds. It lives in [`lexicons/en/lexicon.tsv`](https://github.com/lacodda/hilvan/blob/main/lexicons/en/lexicon.tsv) and is built into the binary, so the version of hilvan is the version of its lexicon and there is nothing to load.
+A lexicon is what hilvan knows about the words of a language, as opposed to what a pack teaches. For English it is some ten thousand lemmas, commonest first, each with the forms it takes and how it sounds. It lives in [`lexicons/en/lexicon.tsv`](https://github.com/lacodda/hilvan/blob/main/lexicons/en/lexicon.tsv) and is built into the binary, so the version of hilvan is the version of its lexicon and there is nothing to load.
 
 ## Levels
 
@@ -13,17 +13,17 @@ A level is a number of the commonest lemmas of the language: **1k**, **2k** and 
 | --- | --- | --- |
 | 1k | 1,000 lemmas | about 72% |
 | 2k | 2,000 lemmas | about 78% |
-| 5k | 5,000 lemmas | about 84% |
+| 5k | 5,000 lemmas | about 85% |
 
 The shares are of everything wordfreq counts, names and numbers included, so a real text is covered a little better than this.
 
-Levels are cumulative: the 2k level holds the first thousand too. A word's level is the smallest one that holds it - *home* (rank 150) is a 1k word, *busy* (1,517) a 2k word, *umbrella* (5,334) is rarer than any level. The bar on Today is how many words of a level are **sewn**, out of the whole level of the language, not out of the words of the pack: the number is small at first, and it is the honest one.
+Levels are cumulative: the 2k level holds the first thousand too. A word's level is the smallest one that holds it - *home* (rank 151) is a 1k word, *busy* (1,529) a 2k word, *umbrella* (5,367) is rarer than any level. The bar on Today is how many words of a level are **sewn**, out of the whole level of the language, not out of the words of the pack: the number is small at first, and it is the honest one.
 
 Levels also decide the order new words open in. Of the words met in a sentence and not started yet, the commonest open first, at most ten a day.
 
 ## Forms
 
-Each lemma lists the spellings it takes - *go*: *goes*, *going*, *gone*, *went*. This is what lets a pack mark a word by its lemma and still be checked: [`words = ["go"]`](/hilvan/reference/packs/#words) on *She went to the doctor.* is found, and `words = ["go"]` on *She stayed home.* is refused. Capitals and a possessive *'s* are not a different word.
+Each lemma lists the spellings it takes - *go*: *goes*, *going*, *gone*, *went*. This is what lets a pack mark a word by its lemma and still be checked: [`words = ["go"]`](/hilvan/reference/packs/#words) on *She went to the doctor.* is found, and `words = ["go"]` on *She stayed home.* is refused. Capitals and a possessive *'s* are not a different word, and neither is another country's spelling: *neighbour* is *neighbor*, *theatre* is *theater*. The lemma itself is spelt the American way, like the transcription beside it.
 
 The same forms find a [phrase](/hilvan/reference/packs/#phrases) - a word of several words, *turn off* - in a sentence. Each of its words is found as itself or one of its forms, in order, with at most three other words between two of them, so *She turned the light off* holds *turn off*. The mark runs from the phrase's first word to its last. A phrase is not a lemma of the lexicon and has no rank or level.
 
@@ -69,3 +69,5 @@ The word card shows each word's transcription in IPA, American, with the stress 
 A frequency list counts spellings, not words. The hand-annotated treebank is what splits a spelling two lemmas share, and what keeps a name like *john* from climbing into the levels on the strength of John. Why these sources and not COCA, SUBTLEX or the NGSL is in [ADR 0006](https://github.com/lacodda/hilvan/blob/main/docs/adr/0006-words-sentences-and-the-lexicon.md); in short, COCA's licence forbids sharing its ranks, and the NGSL stops before the 5k level.
 
 The file is licensed **CC BY-SA 4.0**; the rest of hilvan is MIT. The attribution and the notices of the permissive sources are in [`lexicons/en/README.md`](https://github.com/lacodda/hilvan/blob/main/lexicons/en/README.md).
+A lemma that has been in a released lexicon stays in every later one: a learner may hold a card on it. So the list is the commonest ten thousand and a hundred or so that a better count has moved past them ([ADR 0019](https://github.com/lacodda/hilvan/blob/main/docs/adr/0019-every-spelling-of-a-word-and-no-lemma-taken-back.md)).
+

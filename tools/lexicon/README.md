@@ -32,5 +32,13 @@ into `tools/lexicon/.cache/` on the first run, the wordnet at its edition. wordf
 project is in sunset), so the same inputs give the same file: a change to
 `lexicon.tsv` is a change to the builder.
 
+Both files are held to what they were. `build.py` stops when a lemma of the
+`lexicon.tsv` it is about to write over would be gone: a learner may hold a
+card on it. `made_up.py` keeps every word of the `made-up.tsv` it finds unless
+it has become a word, or come near one: another list would measure guessing
+with another rule. After a change to `lexicon.tsv`, write the new lemmas'
+glosses into the packs, and measure the shelf again
+(`cargo test --test shelf -- --ignored`).
+
 Python is only needed to build the file. The tutor reads the result, built
 into the binary by `src/lexicon.rs`, and a test there parses it on every run.
