@@ -48,7 +48,7 @@ html5gum = "0.9.2"
 pulldown-cmark = { version = "0.13.6", default-features = false }
 rand = "0.10.4"
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "query"] }
-rpassword = "7.5.5"
+rpassword = "8.0.0"
 rs-fsrs = { version = "1.2.1", features = ["serde"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
@@ -70,7 +70,7 @@ zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2
 http-body-util = "0.1.5"
 # Holds the exported learner model to its published JSON Schema. No HTTP or
 # file resolution: the schema is one self-contained file.
-jsonschema = { version = "0.63.2", default-features = false }
+jsonschema = { version = "0.68.0", default-features = false }
 tower = { version = "0.5.3", features = ["util"] }
 
 [lints]
