@@ -2,7 +2,7 @@ import { use, useState } from 'react'
 
 import { api, speechUrl, type LanguageVoices, type Voice, type VoicesScreen as Screen } from '@/api'
 import { Shell } from '@/App'
-import { engineLine, forecastLine, languageName, remainingLine } from '@/budget'
+import { engineLine, forecastLine, languageName, noBudgetLine, remainingLine, voiceTrouble } from '@/budget'
 import { Speak } from '@/Speak'
 import { player, useStopOnLeave } from '@/speech'
 import { Button } from '@/components/ui/button'
@@ -24,7 +24,7 @@ export function VoicesScreen({ screen, onChanged, onLeave }: { screen: Promise<S
       {voices.languages.length === 0 && <p className="text-xl text-dim">Load a pack first - the voices follow its languages.</p>}
 
       {voices.languages.map((language) => (
-        <Language key={language.code} language={language} onChanged={onChanged} />
+        <Language key={language.code} language={language} trouble={language.role === 'target' ? voiceTrouble(voices) : null} onChanged={onChanged} />
       ))}
 
       <section className="flex flex-col gap-2 rounded-md bg-raise p-4">
@@ -35,11 +35,7 @@ export function VoicesScreen({ screen, onChanged, onLeave }: { screen: Promise<S
             <p className={`text-lg ${voices.budget.lasts ? 'text-dim' : 'text-bad'}`}>{forecastLine(voices.budget)}</p>
           </>
         ) : (
-          <p className="text-lg text-dim">
-            {voices.elevenlabs === 'off'
-              ? 'No ElevenLabs key: the language you learn is spoken by Piper. Add HILVAN_ELEVENLABS_KEY to the stand to give it a native voice.'
-              : 'The account did not answer; the budget shows when it does.'}
-          </p>
+          <p className="text-lg text-dim">{noBudgetLine(voices)}</p>
         )}
         <p className="text-base text-faint">
           {engineLine('Piper', voices.piper)} {engineLine('ElevenLabs', voices.elevenlabs)}
@@ -55,7 +51,7 @@ export function VoicesScreen({ screen, onChanged, onLeave }: { screen: Promise<S
   )
 }
 
-function Language({ language, onChanged }: { language: LanguageVoices; onChanged: () => void }) {
+function Language({ language, trouble, onChanged }: { language: LanguageVoices; trouble: string | null; onChanged: () => void }) {
   const [saving, setSaving] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
   const current = language.spoken?.voice
@@ -85,6 +81,7 @@ function Language({ language, onChanged }: { language: LanguageVoices; onChanged
         </h3>
         <Speak url={sample} label={`Hear ${current?.name ?? 'the voice'}`} />
       </header>
+      {trouble && <p className="text-lg text-bad">{trouble}</p>}
       {language.options.length === 0 ? (
         <p className="text-lg text-dim">No voice speaks it right now.</p>
       ) : (

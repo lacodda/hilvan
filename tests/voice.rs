@@ -443,3 +443,55 @@ async fn a_sentence_the_paid_voice_cannot_say_is_said_by_the_stand_in() {
         "the stand-in speaks English"
     );
 }
+
+/// An `ElevenLabs` account asked with a key made for speech alone, in the
+/// words the API refuses with.
+async fn speech_only_elevenlabs() -> String {
+    let refused = |permission: &'static str| {
+        move || async move {
+            (
+                StatusCode::UNAUTHORIZED,
+                Json(
+                    json!({ "detail": { "status": "missing_permissions", "message": format!("The API key you used is missing the permission {permission} to execute this operation.") } }),
+                ),
+            )
+        }
+    };
+    serve(
+        Router::new()
+            .route("/v1/voices", get(refused("voices_read")))
+            .route("/v1/user/subscription", get(refused("user_read"))),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn a_key_that_lacks_a_permission_is_told_from_an_engine_that_is_down() {
+    let (piper_url, _piper) = piper().await;
+    let voices = Voices::new(
+        Some(Piper::new(&piper_url).unwrap()),
+        Some(ElevenLabs::new("sk_test", &speech_only_elevenlabs().await).unwrap()),
+    );
+    let app = app(taught().await, voices);
+    let get = |path: &'static str| {
+        let app = app.clone();
+        async move { json_of(app.oneshot(Request::get(path).body(Body::empty()).unwrap()).await.unwrap()).await }
+    };
+
+    let screen = get("/api/voices").await;
+    assert_eq!(screen["elevenlabs"], "refused");
+    assert_eq!(
+        screen["missing"],
+        json!(["voices_read", "user_read"]),
+        "the screen names what to add to the key"
+    );
+    assert_eq!(screen["budget"], Value::Null);
+    let english = screen["languages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|language| language["code"] == "en")
+        .unwrap();
+    assert_eq!(english["spoken"]["voice"]["engine"], "piper", "a language is not silent over a permission");
+    assert_eq!(get("/api/health").await["voice"]["elevenlabs"], "refused");
+}

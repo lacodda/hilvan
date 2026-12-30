@@ -31,7 +31,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
 use tokio::sync::Mutex;
 
-pub use elevenlabs::ElevenLabs;
+pub use elevenlabs::{ElevenLabs, Permission};
 pub use piper::Piper;
 
 /// How long a list of voices is trusted before it is asked for again.
@@ -158,6 +158,9 @@ pub enum State {
     Ok,
     /// Configured and not answering.
     Unreachable,
+    /// Answering, and refusing the key: the stand waits for its owner, not
+    /// for the engine.
+    Refused,
     /// Not configured: no URL, or no key.
     Off,
 }
@@ -267,12 +270,20 @@ impl Voices {
         };
         let elevenlabs = match &self.elevenlabs {
             None => State::Off,
-            Some(_) => match self.listed(Engine::ElevenLabs).await {
+            Some(account) => match self.listed(Engine::ElevenLabs).await {
                 Ok(_) => State::Ok,
+                Err(_) if account.refused(Permission::VoicesRead).is_some() => State::Refused,
                 Err(_) => State::Unreachable,
             },
         };
         (piper, elevenlabs)
+    }
+
+    /// The permissions the `ElevenLabs` key is known to lack. Known from the
+    /// answers: a permission nothing has needed yet is not on the list.
+    #[must_use]
+    pub fn missing(&self) -> Vec<Permission> {
+        self.elevenlabs.as_deref().map(ElevenLabs::missing).unwrap_or_default()
     }
 
     /// The voices of one engine, remembered for [`VOICES_TTL`], and a failure

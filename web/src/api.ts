@@ -482,8 +482,11 @@ export interface LanguageVoices {
   sample: string | null
 }
 
-/** Whether an engine is configured and answering. */
-export type EngineState = 'ok' | 'unreachable' | 'off'
+/** Whether an engine is configured and answering; `refused` is an answer, and not to this key. */
+export type EngineState = 'ok' | 'unreachable' | 'refused' | 'off'
+
+/** What an ElevenLabs key is allowed apart from the rest. */
+export type Permission = 'text_to_speech' | 'voices_read' | 'user_read'
 
 /** What is left of the ElevenLabs budget, and whether it will last. */
 export interface Budget {
@@ -501,6 +504,8 @@ export interface VoicesScreen {
   piper: EngineState
   elevenlabs: EngineState
   budget: Budget | null
+  /** The permissions the ElevenLabs key is known to lack. */
+  missing: Permission[]
 }
 
 /** Which side of a phrase a lesson asks for: say it, or understand it. */

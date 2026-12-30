@@ -49,7 +49,7 @@ No authentication, no parameters.
 
 ## The voice
 
-`voice` says whether each engine answers - `ok`, `unreachable`, or `off` when it is not configured - what is left of the ElevenLabs budget (`null` without a key; the shape is in [Voice](/hilvan/reference/voice/#the-elevenlabs-budget)), and what the audio cache holds.
+`voice` says whether each engine answers - `ok`, `unreachable`, `refused` when ElevenLabs answers and refuses the key, or `off` when it is not configured - what is left of the ElevenLabs budget (`null` without a key; the shape is in [Voice](/hilvan/reference/voice/#the-elevenlabs-budget)), and what the audio cache holds.
 
 It sits **beside** `status`, not inside it: a tutor whose voice is down still drills, and a container restarted because a speech service is asleep would take the drill down with it. A stopped Piper reads `"piper": "unreachable"` under a `200`.
 

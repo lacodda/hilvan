@@ -66,7 +66,7 @@ The compose files run a second container beside the server: `piper`, the local v
 
 Its port is published as `8088` (`HILVAN_PIPER_PORT` moves it) so other services on the Pi can speak with the same voice; hilvan itself reaches it by name inside the compose network.
 
-For the language being learnt, add an ElevenLabs key to `.env` and bring the stand up again:
+For the language being learnt, add an ElevenLabs key - with its [three permissions](/hilvan/reference/configuration/#the-voice) - to `.env` and bring the stand up again:
 
 ```sh
 HILVAN_ELEVENLABS_KEY=sk_...

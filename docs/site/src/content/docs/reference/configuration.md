@@ -12,7 +12,7 @@ hilvan is configured entirely through the environment. There is no configuration
 | `HILVAN_WEB_DIR` | no | `web/dist` | Directory holding the built app, served for every path outside `/api`. |
 | `HILVAN_PASSWORD_HASH` | no | unset | Argon2 hash of the learner's password, from `hilvan hash`. Unset leaves the stand open. |
 | `HILVAN_PIPER_URL` | no | unset | The Piper service that speaks the learner's own language, e.g. `http://piper:5000`. The compose files set it; unset leaves that language silent. |
-| `HILVAN_ELEVENLABS_KEY` | no | unset | ElevenLabs key with the Text to Speech permission; the language being learnt is spoken with it. Unset means Piper speaks every language. |
+| `HILVAN_ELEVENLABS_KEY` | no | unset | ElevenLabs key the language being learnt is spoken with; it needs [three permissions](#the-voice). Unset means Piper speaks every language. |
 | `HILVAN_ANTHROPIC_KEY` | no | unset | Claude API key [stories](/hilvan/reference/stories/) are written with on the stand. Unset, a story waits for `hilvan compile` on a computer with Claude Code. |
 | `HILVAN_FFMPEG` | no | `ffmpeg` | The ffmpeg [audio lessons](/hilvan/reference/lessons/) are spliced with. The image has Debian's on the path; without one, everything but the lessons works, and the server says so at startup. |
 | `RUST_LOG` | no | `hilvan=info,tower_http=info` | Log filter, in `tracing-subscriber` `EnvFilter` syntax. |
@@ -51,7 +51,15 @@ That warning is deliberate rather than a nag: an open stand should be a choice, 
 Both engines are optional, and the server says at startup which are missing. See [Voice](/hilvan/reference/voice/) for who speaks which language.
 
 - **Piper** is a service beside the server - the compose files run it as `piper` and point `HILVAN_PIPER_URL` at it. A URL that is not `http://` or `https://` stops the server at startup, naming the variable.
-- **ElevenLabs** needs a key: in the ElevenLabs dashboard, *Profile → API Keys*, create one with the Text to Speech permission and put it in `.env`. A blank value counts as unset.
+- **ElevenLabs** needs a key: make one on the [API keys page](https://elevenlabs.io/app/api/api-keys) of its dashboard and put it in `.env`. A blank value counts as unset. A key can be held to a few permissions, and this one needs three:
+
+  | Permission | What hilvan does with it | Without it |
+  | --- | --- | --- |
+  | Text to Speech | Says the sentences. | Piper says them, when it speaks the language. |
+  | Voices (read) | Lists the voices to choose from. | No ElevenLabs voice is offered, and Piper speaks. |
+  | User (read) | Reads the credits left. | The voices screen has no budget and no forecast. |
+
+  The voices screen names the permission a key turned out to lack. Nothing else is ever asked of the account, so every other permission can stay off.
 
 ## The writer of stories
 

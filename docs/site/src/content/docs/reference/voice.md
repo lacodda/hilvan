@@ -72,12 +72,13 @@ What the voices screen shows: each language with the voice it is spoken in and t
     }
   ],
   "piper": "ok",
-  "elevenlabs": "off",
-  "budget": null
+  "elevenlabs": "ok",
+  "budget": null,
+  "missing": ["user_read"]
 }
 ```
 
-`chosen` is `false` when the learner has not picked a voice and the language speaks with the first one offered for its role. A chosen voice that is not offered right now - a lapsed key - is kept, and the default speaks until it is back. `piper` and `elevenlabs` are `ok`, `unreachable` or `off` (not configured). `sample` is the first sample of the pack in that language - what the screen lets the learner hear a voice say. `budget` is described [below](#the-elevenlabs-budget).
+`chosen` is `false` when the learner has not picked a voice and the language speaks with the first one offered for its role. A chosen voice that is not offered right now - a lapsed key - is kept, and the default speaks until it is back. `piper` and `elevenlabs` are `ok`, `unreachable` or `off` (not configured); `elevenlabs` is `refused` when it answers and will not list its voices to the key. `missing` holds the [permissions](/hilvan/reference/configuration/#the-voice) the key is known to lack - `text_to_speech`, `voices_read`, `user_read`: known from the answers, so one that nothing has needed yet is not there. A `refused` with nothing missing is a key ElevenLabs does not know. `sample` is the first sample of the pack in that language - what the screen lets the learner hear a voice say. `budget` is described [below](#the-elevenlabs-budget).
 
 ## `PUT /api/voices/{language}`
 

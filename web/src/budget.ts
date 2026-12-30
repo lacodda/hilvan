@@ -1,6 +1,6 @@
 /** The ElevenLabs budget and the engines, said the way a person would. */
 
-import type { Budget, EngineState } from '@/api'
+import type { Budget, EngineState, Permission, VoicesScreen } from '@/api'
 
 const day = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' })
 const count = new Intl.NumberFormat('en')
@@ -38,9 +38,46 @@ export function engineLine(name: string, state: EngineState): string {
       return `${name} is speaking.`
     case 'unreachable':
       return `${name} is not answering - its sentences are silent until it is back.`
+    case 'refused':
+      return `${name} refuses the key.`
     case 'off':
       return `${name} is not set up.`
   }
+}
+
+/** The permissions as the page a key is made on names them. */
+const PERMISSIONS: Record<Permission, string> = {
+  text_to_speech: 'Text to Speech',
+  voices_read: 'Voices (read)',
+  user_read: 'User (read)',
+}
+
+/**
+ * What the key cannot do for the voice of the language being learnt, and
+ * what to do about it. A list with only Piper in it does not say that a
+ * native voice was meant to be there.
+ */
+export function voiceTrouble(screen: Pick<VoicesScreen, 'elevenlabs' | 'missing'>): string | null {
+  const lacks = (['voices_read', 'text_to_speech'] as const).filter((permission) => screen.missing.includes(permission))
+  if (lacks.length > 0) {
+    const named = lacks.map((permission) => PERMISSIONS[permission]).join(' and ')
+    return `The ElevenLabs key may not ${lacks[0] === 'voices_read' ? 'list the voices' : 'speak'}: give it the permission ${named} where it was made.`
+  }
+  if (screen.elevenlabs === 'refused') {
+    return 'ElevenLabs does not know the key: it was mistyped, or deleted since. Put a new one in HILVAN_ELEVENLABS_KEY.'
+  }
+  return null
+}
+
+/** Why there is no budget to show. */
+export function noBudgetLine(screen: Pick<VoicesScreen, 'elevenlabs' | 'missing'>): string {
+  if (screen.elevenlabs === 'off') {
+    return 'No ElevenLabs key: the language you learn is spoken by Piper. Add HILVAN_ELEVENLABS_KEY to the stand to give it a native voice.'
+  }
+  if (screen.missing.includes('user_read')) {
+    return `The key may not read the account: with the permission ${PERMISSIONS.user_read} the credits left show here.`
+  }
+  return 'The account did not answer; the budget shows when it does.'
 }
 
 /** The learner's word for a language code. */

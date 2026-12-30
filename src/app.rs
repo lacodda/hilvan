@@ -1165,6 +1165,8 @@ async fn voices_screen(State(state): State<AppState>) -> Response {
     let languages: Vec<(String, i64)> = match sqlx::query_as("SELECT code, is_native FROM language ORDER BY is_native, code")
         .fetch_all(&state.pool)
         .await
+    /// The permissions the `ElevenLabs` key is known to lack.
+    missing: Vec<voice::Permission>,
     {
         Ok(languages) => languages,
         Err(error) => return failed("the languages could not be read", &error.into()),
@@ -1193,8 +1195,11 @@ async fn voices_screen(State(state): State<AppState>) -> Response {
         languages: screen,
         piper,
         elevenlabs,
-        budget: state.voices.budget(&state.pool).await,
+        budget,
+        // After the account was asked: the answer is one of those that tell.
+        missing: state.voices.missing(),
     })
+    let budget = state.voices.budget(&state.pool).await;
     .into_response()
 }
 
