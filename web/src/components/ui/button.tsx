@@ -1,4 +1,4 @@
-import { useId, type ButtonHTMLAttributes, type MouseEvent } from 'react'
+import { useId, type ButtonHTMLAttributes, type MouseEvent, type Ref } from 'react'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { useRender } from '@base-ui/react/use-render'
 // `cn` comes from the package rather than being copied in beside the
@@ -11,9 +11,10 @@ import { cn } from 'dowel-ui'
 /*
  * Button.
  *
- * Six variants, because that is what the line's products actually reach for:
+ * Seven variants, because that is what the line's products actually reach for:
  * one primary action per screen, a quiet default, a soft accent for something
- * selected, a destructive one, an icon-only, and one that reads as a link.
+ * selected, a destructive one and the same in the default's outline, an
+ * icon-only, and one that reads as a link.
  *
  * Every colour and every size is a token. There are no `dark:` utilities and
  * no raw values - the theme swaps underneath, so the same class list is
@@ -58,6 +59,10 @@ export const buttonVariants = cva(
     // are scoped away from it - so the pointer still reaches the button (and
     // its `title`) without the button lighting up to say "press me".
     'data-disabled:cursor-not-allowed data-disabled:opacity-50',
+    // A button that is a switch - `aria-pressed` - is dressed by the product,
+    // which picks the variant for on and for off. A contrast theme drops the
+    // fill both tell the two apart by, so there "on" is the system's selection.
+    'aria-pressed:forced-selected',
     '[&_svg]:shrink-0',
   ],
   {
@@ -68,6 +73,16 @@ export const buttonVariants = cva(
           'rounded-md border border-line text-dim not-data-disabled:hover:border-line-2 not-data-disabled:hover:text-text',
         soft: 'rounded-md bg-accent-soft text-accent not-data-disabled:hover:bg-accent-soft/60',
         danger: 'rounded-md text-bad not-data-disabled:hover:bg-bad-soft',
+        /*
+         * The destructive one in the quiet one's outline, for the place where it
+         * stands beside a ghost as the other of two choices: `Restore` and
+         * `Delete for good` in a row of the trash. Bare, the danger button
+         * read as a link there rather than as a button of the same rank - kilna
+         * put `border border-line` on it by hand. The border is the ghost's, so
+         * the two are one pair; the red stays in the words and the hover.
+         */
+        'danger-ghost':
+          'rounded-md border border-line text-bad not-data-disabled:hover:border-line-2 not-data-disabled:hover:bg-bad-soft',
         icon: 'rounded-md text-dim not-data-disabled:hover:bg-soft not-data-disabled:hover:text-text',
         /*
          * A button that reads as a link: "Open", "Show all", "Undo" inside a
@@ -116,6 +131,10 @@ export interface ButtonProps
    * before deciding what to build with them.
    */
   render?: useRender.RenderProp
+  /** React 19 passes `ref` as a plain prop; it is declared so a caller can
+   * reach the element - to point a dialog's `initialFocus` at it, or to
+   * measure it. With `render` it reaches whatever was rendered. */
+  ref?: Ref<HTMLButtonElement>
 }
 
 export function Button({
@@ -127,6 +146,7 @@ export function Button({
   disabled = false,
   disabledReason,
   onClick,
+  ref,
   ...props
 }: ButtonProps) {
   const reasonId = useId()
@@ -134,13 +154,21 @@ export function Button({
 
   const button = useRender({
     render,
+    ref,
     defaultTagName: 'button',
     props: {
       // A `<button>` inside a form submits it unless told otherwise, which
       // surprises everyone once. When rendering as something else the
       // attribute is meaningless and would land on an `<a>`, so it is only
       // set for the element that has it - `render` is what says which.
-      ...(render === undefined && type === undefined ? { type: 'button' } : { type }),
+      //
+      // And with `render`, a type nobody gave is not passed at all. It used to
+      // be passed as `undefined`, which overwrote the `type="button"` that a
+      // DialogClose or a DrawerClose sets for itself: `<Button
+      // render={<DialogClose />}>` drew a button with no type, the first one
+      // in the form, and Enter in any field of the dialog pressed Cancel
+      // (austeris lost four forms' entries that way).
+      ...(render === undefined ? { type: type ?? 'button' } : type === undefined ? {} : { type }),
       // A link has no size: it takes the size of the text it sits in.
       className: cn(buttonVariants({ variant, size: variant === 'link' ? null : size }), className),
       'data-disabled': disabled ? '' : undefined,
