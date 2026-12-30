@@ -20,6 +20,7 @@ use std::path::PathBuf;
 
 use chrono::{DateTime, Duration, Utc};
 use hilvan::breaks;
+use hilvan::history::History;
 use hilvan::import;
 use hilvan::inventory;
 use hilvan::lexicon;
@@ -692,7 +693,8 @@ async fn the_demo_will_not_go_over_a_learner() {
 #[tokio::test]
 async fn a_snapshot_of_now_counts_what_today_counts() {
     let (pool, _data, _) = loaded(now()).await;
-    let snapshot = model::standing_at(&pool, now()).await.unwrap();
+    let history = History::read(&pool).await.unwrap();
+    let snapshot = model::standing_at(&pool, &history, now()).await.unwrap();
     let today = study::today(&pool, now()).await.unwrap();
     assert_eq!(snapshot.progress, today.progress);
     assert_eq!(snapshot.words.counts, today.words.counts);
@@ -706,7 +708,8 @@ async fn a_snapshot_of_a_past_day_is_the_tutor_as_it_was_that_day() {
     // has to count what the snapshot says the learner had that day.
     let (pool, _data, by) = loaded(now()).await;
     let then = start() + by + Duration::days(20) - Duration::hours(1);
-    let snapshot = model::standing_at(&pool, then).await.unwrap();
+    let history = History::read(&pool).await.unwrap();
+    let snapshot = model::standing_at(&pool, &history, then).await.unwrap();
     let past = model::as_of(&pool, then, now()).await.unwrap();
     let present = model::export(&pool, now()).await.unwrap();
     assert!(past.cards.len() < present.cards.len(), "the past should hold less than now");

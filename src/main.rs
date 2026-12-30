@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use anyhow::{Context, Result};
 use chrono::{DateTime, NaiveDate, Utc};
 use clap::{Parser, Subcommand};
-use hilvan::{app, auth, compile, config, db, model, pack, voice};
+use hilvan::{app, auth, compile, config, db, model, pack, progress, stand, voice};
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
 
@@ -63,6 +63,27 @@ enum Command {
     ///
     /// Refuses a tutor that holds a learner already. Load the pack first.
     LoadDemo,
+    /// Write a week of study as a note: what was done, what was learnt, what
+    /// came loose, where it leaves you.
+    ///
+    /// Markdown, on standard output or into a file or a folder. With
+    /// `--stand` it is asked of a running tutor, signing in with its
+    /// password (`HILVAN_PASSWORD`, or asked for): a Monday task on your
+    /// computer can put it where you keep notes.
+    Week {
+        /// Any day of the week to tell (YYYY-MM-DD); the last whole week
+        /// when left out.
+        #[arg(long)]
+        of: Option<NaiveDate>,
+        /// A file, or a folder to write `hilvan-2026-W52.md` into; standard
+        /// output when left out.
+        #[arg(long, short)]
+        out: Option<PathBuf>,
+        /// The stand's address, as the tutor app is opened; the database of
+        /// this computer when left out.
+        #[arg(long)]
+        stand: Option<String>,
+    },
     /// Write the material a stand is waiting for, with your own Claude Code.
     ///
     /// Run on your computer, not on the stand: it signs in to the stand with
@@ -118,6 +139,7 @@ async fn main() -> Result<()> {
         Some(Command::Import { path }) => import(&config, &path).await,
         Some(Command::LoadDemo) => load_demo(&config).await,
         Some(Command::Compile { stand, claude }) => desk(&stand, &claude).await,
+        Some(Command::Week { of, out, stand }) => week(&config, of, out.as_deref(), stand.as_deref()).await,
         Some(Command::Hash { password }) => {
             let password = match password {
                 Some(password) => password,
@@ -226,15 +248,55 @@ fn compiler(config: &config::Config) -> Result<compile::Compiler> {
 }
 
 /// Writes what a stand is waiting for with Claude Code on this computer.
-async fn desk(stand: &str, claude: &str) -> Result<()> {
-    let password = || -> Result<String> {
-        match std::env::var("HILVAN_PASSWORD") {
-            Ok(password) if !password.is_empty() => Ok(password),
-            _ => rpassword::prompt_password("The tutor's password: ").context("failed to read the password"),
-        }
+/// The password of a stand: the environment's, or asked for.
+fn stand_password() -> Result<String> {
+    match std::env::var("HILVAN_PASSWORD") {
+        Ok(password) if !password.is_empty() => Ok(password),
+        _ => rpassword::prompt_password("The tutor's password: ").context("failed to read the password"),
+    }
+}
+
+/// Writes text to standard output. A reader that stops early - `| head` -
+/// closes the pipe: it has what it wanted, and that is not a failure.
+fn print(text: &str) -> Result<()> {
+    use std::io::Write as _;
+    if let Err(error) = std::io::stdout().lock().write_all(text.as_bytes())
+        && error.kind() != std::io::ErrorKind::BrokenPipe
+    {
+        return Err(error).context("failed to write to standard output");
+    }
+    Ok(())
+}
+
+async fn week(config: &config::Config, of: Option<NaiveDate>, out: Option<&std::path::Path>, stand: Option<&str>) -> Result<()> {
+    let now = Utc::now();
+    let day = of.unwrap_or_else(|| progress::week::last(now));
+    let note = if let Some(address) = stand {
+        let stand = stand::Stand::sign_in(address, stand_password).await?;
+        let note = stand.text(&format!("/api/week/note?of={day}")).await;
+        stand.sign_out().await;
+        note?
+    } else {
+        let pool = db::connect(&config.database_url).await?;
+        let week = progress::week::of(&pool, day, now)
+            .await?
+            .with_context(|| format!("the week of {day} has not begun"))?;
+        progress::note::text(&week)
     };
+    let Some(out) = out else { return print(&note) };
+    let path = if out.is_dir() {
+        out.join(progress::note::file_name(day))
+    } else {
+        out.to_path_buf()
+    };
+    std::fs::write(&path, note).with_context(|| format!("failed to write {}", path.display()))?;
+    eprintln!("wrote the week to {}", path.display());
+    Ok(())
+}
+
+async fn desk(stand: &str, claude: &str) -> Result<()> {
     let writer = compile::desk::ClaudeCode::new(claude);
-    let done = compile::desk::run(stand, password, &writer, |line| eprintln!("{line}")).await?;
+    let done = compile::desk::run(stand, stand_password, &writer, |line| eprintln!("{line}")).await?;
     if done.ready + done.failed == 0 {
         println!("nothing was waiting on {stand}");
     } else {
@@ -315,17 +377,7 @@ async fn export(config: &config::Config, at: Option<&str>, out: Option<&std::pat
         None => model::export(&pool, now).await?,
     };
     let text = serde_json::to_string_pretty(&model).context("failed to write the learner model")? + "\n";
-    let Some(path) = out else {
-        use std::io::Write as _;
-        // A reader that stops early - `| head` - closes the pipe: it has what
-        // it wanted, and that is not a failure of the export.
-        if let Err(error) = std::io::stdout().lock().write_all(text.as_bytes())
-            && error.kind() != std::io::ErrorKind::BrokenPipe
-        {
-            return Err(error).context("failed to write the learner model");
-        }
-        return Ok(());
-    };
+    let Some(path) = out else { return print(&text) };
     std::fs::write(path, text).with_context(|| format!("failed to write {}", path.display()))?;
     eprintln!(
         "wrote the learner model as of {} to {}: {} cards, {} own words, {} inventory answers, {} breaks",

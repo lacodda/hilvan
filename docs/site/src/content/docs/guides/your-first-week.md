@@ -193,6 +193,10 @@ A formula moves from new to basted the first time you answer it, and from basted
 
 **Then and now**, in the footer of Today, sets a day of your choosing beside today: formulas started, formulas you can say and understand, the words of each level, the answers given. Nothing is stored for it - the tutor plays your answers up to that evening through the schedule again - so any day since the first answer can be looked at. The same screen downloads your [learner model](/hilvan/reference/learner-model/) as a file, as it stands or as it stood that day.
 
+## Your week as a note
+
+`hilvan week` writes the week behind you as a page of Markdown: the days and minutes, the words and formulas that took hold, what came loose, about what level it all adds up to, and when the next thousand words comes at the pace you keep. Run it on a Monday, or have your computer run it and leave the note among your others: [`hilvan week`](/hilvan/reference/commands/#hilvan-week). How each number is worked out is told in [Progress](/hilvan/reference/progress/).
+
 ## What the first week looks like
 
 Day one is one formula: the first shape in the pack, with no reviews yet because nothing has been introduced before it. Day two adds the second formula, plus a review of the first - now due back. By day four or five, most sittings are mostly review, with the day's one new formula near the end. This is normal: reviews accumulate faster than they clear in the first week, because everything you have learned is still loose.

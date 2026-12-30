@@ -71,6 +71,24 @@ Loads a fictional learner, three weeks into English, onto a tutor that holds no 
 hilvan load-demo
 ```
 
+## `hilvan week`
+
+Writes a week of study as a [note](/hilvan/reference/progress/#the-week-as-a-note): what was done, what was learnt, what came loose, where it leaves you. Markdown, so it goes wherever you keep notes, or into a letter.
+
+```sh
+hilvan week                                      # the last whole week, on the screen
+hilvan week --of 2026-12-14                      # the week of that day
+hilvan week --stand http://pi:8086 --out ~/notes # from a running tutor, as notes/hilvan-2026-W52.md
+```
+
+With `--stand` it signs in with the tutor's password - `HILVAN_PASSWORD` when set, asked for otherwise - so a task on your computer every Monday morning can leave the note where you will see it.
+
+| Option | Meaning |
+| --- | --- |
+| `--of <day>` | Any day of the week to tell, `YYYY-MM-DD`. The last whole week by default; the week going on is told up to now. |
+| `--out <path>` | A file, or a folder to write `hilvan-<year>-W<week>.md` into. Standard output by default. |
+| `--stand <address>` | The tutor, as the app is opened: `http://pi:8086`. The database of this computer by default. |
+
 ## `hilvan compile`
 
 Writes the [stories](/hilvan/reference/stories/) a stand is waiting for, with Claude Code on this computer: for a stand with no Claude API key, on your own Claude subscription. Run it where `claude` is installed and signed in - not on the stand.

@@ -13,7 +13,7 @@ use axum::{
     routing::{delete, get, post, put},
 };
 use axum_extra::extract::cookie::{Cookie, CookieJar, SameSite};
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sqlx::SqlitePool;
@@ -25,12 +25,14 @@ use crate::auth;
 use crate::breaks;
 use crate::compile::{self, Compiler, GiveError};
 use crate::drift;
+use crate::history::History;
 use crate::import::{self, web};
 use crate::inventory;
 use crate::lesson::{self, AskError, Lessons};
 use crate::lexicon;
 use crate::model;
 use crate::own::{self, NewWord, Refused};
+use crate::progress;
 use crate::reading::{self, Addition, Arrival, Library, Place};
 use crate::shelf;
 use crate::study::{self, Answer, AnswerError, Graded, Heard, Sent};
@@ -126,6 +128,10 @@ pub fn routes(state: AppState, web_dir: &Path) -> Router {
         .route("/inventory/{word}", delete(inventory_undo))
         .route("/model", get(model_file))
         .route("/model/standing", get(model_standing))
+        .route("/model/changes", get(model_changes))
+        .route("/progress", get(progress_now))
+        .route("/week", get(week))
+        .route("/week/note", get(week_note))
         .route("/breaks", post(start_break))
         .route("/breaks/away", post(count_away))
         .route("/breaks/{id}", delete(remove_break))
@@ -1159,14 +1165,14 @@ struct VoicesScreen {
     piper: voice::State,
     elevenlabs: voice::State,
     budget: Option<voice::budget::Budget>,
+    /// The permissions the `ElevenLabs` key is known to lack.
+    missing: Vec<voice::Permission>,
 }
 
 async fn voices_screen(State(state): State<AppState>) -> Response {
     let languages: Vec<(String, i64)> = match sqlx::query_as("SELECT code, is_native FROM language ORDER BY is_native, code")
         .fetch_all(&state.pool)
         .await
-    /// The permissions the `ElevenLabs` key is known to lack.
-    missing: Vec<voice::Permission>,
     {
         Ok(languages) => languages,
         Err(error) => return failed("the languages could not be read", &error.into()),
@@ -1191,6 +1197,7 @@ async fn voices_screen(State(state): State<AppState>) -> Response {
         });
     }
     let (piper, elevenlabs) = state.voices.states().await;
+    let budget = state.voices.budget(&state.pool).await;
     Json(VoicesScreen {
         languages: screen,
         piper,
@@ -1199,7 +1206,6 @@ async fn voices_screen(State(state): State<AppState>) -> Response {
         // After the account was asked: the answer is one of those that tell.
         missing: state.voices.missing(),
     })
-    let budget = state.voices.budget(&state.pool).await;
     .into_response()
 }
 
@@ -1350,15 +1356,90 @@ struct Standings {
 async fn model_standing(State(state): State<AppState>, Query(at): Query<At>) -> Response {
     let now = Utc::now();
     let read = async {
+        let history = History::read(&state.pool).await?;
         Ok::<_, anyhow::Error>(Standings {
-            then: model::standing_at(&state.pool, at.or_now(now)).await?,
-            now: model::standing_at(&state.pool, now).await?,
-            began: model::began(&state.pool).await?,
+            then: model::standing_at(&state.pool, &history, at.or_now(now)).await?,
+            now: model::standing_at(&state.pool, &history, now).await?,
+            began: history.began(),
         })
     };
     match read.await {
         Ok(standings) => Json(standings).into_response(),
         Err(error) => failed("the standing could not be read", &error),
+    }
+}
+
+/// The two moments compared; the later is now when left out, the earlier
+/// four weeks before it.
+#[derive(Deserialize)]
+struct Span {
+    from: Option<DateTime<Utc>>,
+    to: Option<DateTime<Utc>>,
+}
+
+/// What changed between two moments: which words and formulas were started,
+/// took hold and came loose, and the measures at both ends.
+async fn model_changes(State(state): State<AppState>, Query(span): Query<Span>) -> Response {
+    let now = Utc::now();
+    let to = span.to.map_or(now, |to| to.min(now));
+    let from = span.from.unwrap_or_else(|| to - chrono::Duration::weeks(4));
+    if from > to {
+        return refused(StatusCode::UNPROCESSABLE_ENTITY, &"`from` has to come before `to`");
+    }
+    match progress::changes::between(&state.pool, from, to).await {
+        Ok(changes) => Json(changes).into_response(),
+        Err(error) => failed("the changes could not be read", &error),
+    }
+}
+
+/// How far the learner has come: the level, the forecast, the reference
+/// text month by month.
+async fn progress_now(State(state): State<AppState>) -> Response {
+    match progress::progress(&state.pool, Utc::now()).await {
+        Ok(progress) => Json(progress).into_response(),
+        Err(error) => failed("the progress could not be read", &error),
+    }
+}
+
+/// Any day of the week asked for; last week's Monday to Sunday when left
+/// out.
+#[derive(Deserialize)]
+struct Of {
+    of: Option<NaiveDate>,
+}
+
+async fn week_asked(state: &AppState, asked: &Of) -> Result<progress::week::Week, Response> {
+    let now = Utc::now();
+    let day = asked.of.unwrap_or_else(|| progress::week::last(now));
+    match progress::week::of(&state.pool, day, now).await {
+        Ok(Some(week)) => Ok(week),
+        Ok(None) => Err(refused(StatusCode::UNPROCESSABLE_ENTITY, &"that week has not begun")),
+        Err(error) => Err(failed("the week could not be read", &error)),
+    }
+}
+
+/// A week of study, in numbers and names.
+async fn week(State(state): State<AppState>, Query(asked): Query<Of>) -> Response {
+    match week_asked(&state, &asked).await {
+        Ok(week) => Json(week).into_response(),
+        Err(response) => response,
+    }
+}
+
+/// The same week as a note in Markdown, under the name it is kept by.
+async fn week_note(State(state): State<AppState>, Query(asked): Query<Of>) -> Response {
+    match week_asked(&state, &asked).await {
+        Ok(week) => {
+            let headers = [
+                (header::CONTENT_TYPE, "text/markdown; charset=utf-8".to_string()),
+                (
+                    header::CONTENT_DISPOSITION,
+                    format!("inline; filename=\"{}\"", progress::note::file_name(week.starts_on)),
+                ),
+            ];
+            (headers, progress::note::text(&week)).into_response()
+        }
+        Err(response) => response,
     }
 }
 
@@ -1697,6 +1778,10 @@ gloss = "дом"
             "/api/inventory",
             "/api/model",
             "/api/model/standing",
+            "/api/model/changes",
+            "/api/progress",
+            "/api/week",
+            "/api/week/note",
             "/api/drift",
         ] {
             let response = app.clone().oneshot(Request::get(uri).body(Body::empty()).unwrap()).await.unwrap();

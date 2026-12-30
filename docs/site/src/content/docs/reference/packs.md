@@ -23,6 +23,7 @@ say = "<pronoun> <pronoun:be> <rest>."
 accept = ["<pronoun:short> <rest>."]   # optional: other answers just as right
 explanation = "..."
 order = 10
+level = "A1"                # optional: the CEFR level it belongs to
 family = "be-present"      # optional: the shape this is one form of
 form = "statement"          # optional: statement, negation or question
 
@@ -82,6 +83,7 @@ name = "Home"
 | `parents` | Optional. The ids of the formulas this one stands on; it opens only once all of them are sewn - see [Parents](#parents). |
 | `explanation` | One paragraph, in the pack's native language. |
 | `order` | The position this formula is introduced in - the pack decides the learning sequence, not the clock. |
+| `level` | Optional. The level of the Common European Framework the formula belongs to, `A1` to `C2`: what the grammar half of the learner's [estimated level](/hilvan/reference/progress/#the-level) is counted from. Name a level only when the pack covers it - sewing four in five of its formulas is taken for reaching it, and one lone B1 formula would be B1. |
 | `family` | Optional. The shape this formula is one form of, so the card can offer a switch between them. |
 | `form` | Optional, required alongside `family`. One of `statement`, `negation`, `question`. |
 | `[[formula.sample]]` | A worked example: what a correct answer looks like. At least one per formula. |

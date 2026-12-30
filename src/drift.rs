@@ -123,6 +123,17 @@ pub async fn note(pool: &SqlitePool, now: DateTime<Utc>) -> Result<Option<Note>>
     }))
 }
 
+/// The slips from `from` to `to`, that moment included, each card once, at
+/// its first.
+///
+/// # Errors
+///
+/// Fails when the database rejects a query or holds a moment that is not
+/// one.
+pub async fn between(pool: &SqlitePool, from: DateTime<Utc>, to: DateTime<Utc>) -> Result<Vec<Slip>> {
+    Ok(week(pool, from, to + Duration::milliseconds(1)).await?.slips)
+}
+
 /// The slips from `from` up to `to`, each card once, at its first.
 async fn week(pool: &SqlitePool, from: DateTime<Utc>, to: DateTime<Utc>) -> Result<Week> {
     // The answer before each answer, by card, in the order they were given:
@@ -175,16 +186,7 @@ async fn week(pool: &SqlitePool, from: DateTime<Utc>, to: DateTime<Utc>) -> Resu
             // A word no pack teaches - declared, or taken from a text - is
             // named as its lexicon writes it, its gloss the glossary's.
             Kind::Word => (
-                row.get::<Option<String>, _>("lemma").unwrap_or_else(|| {
-                    id.split_once(':').map_or_else(
-                        || id.clone(),
-                        |(language, lemma)| {
-                            crate::lexicon::of(language)
-                                .and_then(|lexicon| lexicon.entry(lemma))
-                                .map_or_else(|| lemma.to_string(), |entry| entry.lemma.clone())
-                        },
-                    )
-                }),
+                row.get::<Option<String>, _>("lemma").unwrap_or_else(|| crate::lexicon::lemma_of(&id)),
                 None,
                 row.get::<Option<String>, _>("gloss"),
             ),

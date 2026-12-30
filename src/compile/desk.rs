@@ -16,7 +16,6 @@ use std::time::Duration;
 
 use anyhow::{Context as _, Result, bail};
 use reqwest::StatusCode;
-use reqwest::header::{COOKIE, SET_COOKIE};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::io::AsyncWriteExt as _;
@@ -24,7 +23,7 @@ use tokio::process::Command;
 
 use super::provider::{EFFORT, Failure, Kind, Provider, Reply, Request, Usage};
 use super::{Given, Order, State};
-use crate::auth;
+use crate::stand::{Stand, said};
 
 /// How long a reply may take before it is given up: a careful story is a
 /// few minutes at most.
@@ -209,83 +208,7 @@ impl Provider for ClaudeCode {
     }
 }
 
-/// The stand, as the desk talks to it.
-struct Stand {
-    base: String,
-    http: reqwest::Client,
-    cookie: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct Session {
-    required: bool,
-    signed_in: bool,
-}
-
-#[derive(Deserialize)]
-struct Said {
-    error: String,
-}
-
 impl Stand {
-    fn get(&self, path: &str) -> reqwest::RequestBuilder {
-        self.with_cookie(self.http.get(format!("{}{path}", self.base)))
-    }
-
-    fn post(&self, path: &str) -> reqwest::RequestBuilder {
-        self.with_cookie(self.http.post(format!("{}{path}", self.base)))
-    }
-
-    fn with_cookie(&self, builder: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
-        match &self.cookie {
-            Some(cookie) => builder.header(COOKIE, cookie),
-            None => builder,
-        }
-    }
-
-    /// Signs in when the stand asks for it, with the password the closure
-    /// gives.
-    async fn sign_in(&mut self, password: impl FnOnce() -> Result<String>) -> Result<()> {
-        let session: Session = self
-            .get("/api/session")
-            .send()
-            .await
-            .with_context(|| format!("the stand at {} could not be reached", self.base))?
-            .error_for_status()
-            .context("the stand did not say whether it is locked")?
-            .json()
-            .await
-            .context("the stand's answer about its session is not one")?;
-        if !session.required || session.signed_in {
-            return Ok(());
-        }
-        let response = self
-            .post("/api/session")
-            .json(&json!({ "password": password()? }))
-            .send()
-            .await
-            .context("the stand could not be signed in to")?;
-        if response.status() == StatusCode::UNAUTHORIZED {
-            bail!("the stand refused the password");
-        }
-        let response = response.error_for_status().context("the stand could not be signed in to")?;
-        let cookie = response
-            .headers()
-            .get_all(SET_COOKIE)
-            .iter()
-            .filter_map(|value| value.to_str().ok())
-            .find_map(|value| value.split(';').next().filter(|pair| pair.starts_with(&format!("{}=", auth::COOKIE))))
-            .context("the stand signed in without handing a session")?;
-        self.cookie = Some(cookie.to_string());
-        Ok(())
-    }
-
-    async fn sign_out(&self) {
-        if self.cookie.is_some() {
-            let _ = self.with_cookie(self.http.delete(format!("{}/api/session", self.base))).send().await;
-        }
-    }
-
     async fn take(&self) -> Result<Option<Order>> {
         let response = self.post("/api/desk/take").send().await.context("the stand could not be asked for a request")?;
         match response.status() {
@@ -314,12 +237,6 @@ impl Stand {
     }
 }
 
-/// What a refusal of the stand says.
-async fn said(status: StatusCode, response: reqwest::Response) -> String {
-    let text = response.text().await.unwrap_or_default();
-    serde_json::from_str::<Said>(&text).map_or_else(|_| format!("the stand answered {status}"), |said| said.error)
-}
-
 /// What a desk run did.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Done {
@@ -336,17 +253,7 @@ pub struct Done {
 /// Fails when the stand cannot be reached or signed in to, or the writer
 /// cannot write at all; a request it was writing is put back to wait.
 pub async fn run(stand: &str, password: impl FnOnce() -> Result<String>, writer: &impl Provider, mut say: impl FnMut(&str)) -> Result<Done> {
-    let http = reqwest::Client::builder()
-        .user_agent(concat!("hilvan/", env!("CARGO_PKG_VERSION")))
-        .timeout(Duration::from_secs(60))
-        .build()
-        .context("the HTTP client could not start")?;
-    let mut stand = Stand {
-        base: stand.trim_end_matches('/').to_string(),
-        http,
-        cookie: None,
-    };
-    stand.sign_in(password).await?;
+    let stand = Stand::sign_in(stand, password).await?;
     let result = work(&stand, writer, &mut say).await;
     stand.sign_out().await;
     result

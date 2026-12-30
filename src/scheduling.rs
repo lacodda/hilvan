@@ -126,7 +126,7 @@ pub struct UnknownStitch(String);
 /// at different speeds - recognition is always ahead - so each direction gets
 /// its own card and its own schedule, and the gap between them is something
 /// the learner can see rather than something averaged away.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Direction {
     /// Native prompt, target answer: say it.
@@ -180,7 +180,7 @@ pub struct UnknownDirection(String);
 /// a word is said every time a formula is - so a second, producing card per
 /// word would schedule the same skill twice. A pair is the difference
 /// between two words, which neither word's card asks (see [`crate::pairs`]).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Kind {
     Formula(Direction),
     Word,

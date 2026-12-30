@@ -29,6 +29,7 @@ use sqlx::{Row, SqlitePool};
 
 use crate::answer::Failure;
 use crate::breaks;
+use crate::history::History;
 use crate::import::{Chapter, Format};
 use crate::inventory;
 use crate::pack::{self, OwnKind};
@@ -1311,22 +1312,16 @@ pub struct Snapshot {
     pub answers: i64,
 }
 
-/// Where the learner stood at `at`, from the model as of then and the
+/// Where the learner stood at `at`, from the answers given by then and the
 /// material loaded now.
 ///
 /// # Errors
 ///
-/// Fails as [`as_of`] does.
-pub async fn standing_at(pool: &SqlitePool, at: DateTime<Utc>) -> Result<Snapshot> {
-    let model = as_of(pool, at, at).await?;
-    let held: HashMap<(&str, &str), (Stitch, bool)> = model
-        .cards
-        .iter()
-        .map(|card| {
-            let declared = card.reviews.iter().all(|review| review.source == Source::Declared);
-            ((card.kind.as_str(), card.subject.as_str()), (card.state, declared))
-        })
-        .collect();
+/// Fails when the database rejects a query or holds what the product did not
+/// write.
+pub async fn standing_at(pool: &SqlitePool, history: &History, at: DateTime<Utc>) -> Result<Snapshot> {
+    let then = history.at(at);
+    let held: HashMap<(Kind, &str), (Stitch, bool)> = then.iter().map(|card| ((card.kind, card.subject), (card.stitch, card.declared))).collect();
 
     let mut progress = Progress::default();
     for id in sqlx::query_scalar::<_, String>("SELECT id FROM formula ORDER BY id")
@@ -1335,7 +1330,7 @@ pub async fn standing_at(pool: &SqlitePool, at: DateTime<Utc>) -> Result<Snapsho
         .context("failed to read the formulas")?
     {
         for direction in Direction::ALL {
-            let stitch = held.get(&(direction.kind(), id.as_str())).map_or(Stitch::New, |(stitch, _)| *stitch);
+            let stitch = held.get(&(Kind::Formula(direction), id.as_str())).map_or(Stitch::New, |(stitch, _)| *stitch);
             let counts: &mut Counts = match direction {
                 Direction::Produce => &mut progress.produce,
                 Direction::Recognise => &mut progress.recognise,
@@ -1351,12 +1346,12 @@ pub async fn standing_at(pool: &SqlitePool, at: DateTime<Utc>) -> Result<Snapsho
         .await
         .context("failed to read the words")?
         .into_iter()
-        .chain(model.picks.iter().map(|pick| pick.word.clone()))
+        .chain(read_picks(pool, Some(at)).await?.into_iter().map(|pick| pick.word))
         .collect();
     let mut words: Vec<Held> = taught
         .iter()
         .map(|id| {
-            let (stitch, declared) = held.get(&(Kind::Word.as_str(), id.as_str())).copied().unwrap_or((Stitch::New, false));
+            let (stitch, declared) = held.get(&(Kind::Word, id.as_str())).copied().unwrap_or((Stitch::New, false));
             Held {
                 id: id.clone(),
                 stitch,
@@ -1366,15 +1361,13 @@ pub async fn standing_at(pool: &SqlitePool, at: DateTime<Utc>) -> Result<Snapsho
         })
         .collect();
     words.extend(
-        model
-            .cards
-            .iter()
-            .filter(|card| card.kind == Kind::Word.as_str() && !taught.contains(&card.subject))
+        then.iter()
+            .filter(|card| card.kind == Kind::Word && !taught.contains(card.subject))
             .map(|card| Held {
-                id: card.subject.clone(),
-                stitch: card.state,
+                id: card.subject.to_string(),
+                stitch: card.stitch,
                 taught: false,
-                declared: card.reviews.iter().all(|review| review.source == Source::Declared),
+                declared: card.declared,
             }),
     );
 
@@ -1385,26 +1378,13 @@ pub async fn standing_at(pool: &SqlitePool, at: DateTime<Utc>) -> Result<Snapsho
         progress,
         words: standing,
         answers: i64::try_from(
-            model
+            history
                 .cards
                 .iter()
-                .flat_map(|card| &card.reviews)
-                .filter(|review| review.source == Source::Asked)
+                .flat_map(|card| &card.answers)
+                .filter(|answer| answer.source == Source::Asked && answer.at <= at)
                 .count(),
         )
         .unwrap_or(i64::MAX),
     })
-}
-
-/// When the learner first answered anything the tutor asked, if they have.
-///
-/// # Errors
-///
-/// Fails when the database rejects the query.
-pub async fn began(pool: &SqlitePool) -> Result<Option<DateTime<Utc>>> {
-    let first: Option<String> = sqlx::query_scalar("SELECT reviewed_at FROM review WHERE source = 'asked' ORDER BY reviewed_at LIMIT 1")
-        .fetch_optional(pool)
-        .await
-        .context("failed to read the first answer")?;
-    first.map(|text| study::parse_stamp(&text)).transpose()
 }

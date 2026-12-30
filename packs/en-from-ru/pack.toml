@@ -1,5 +1,5 @@
 id = "en-from-ru"
-version = 7
+version = 8
 native = "ru"
 target = "en"
 glossary = "glossary.tsv"
@@ -55,6 +55,7 @@ say = "<pronoun> <pronoun:be> <rest>."
 accept = ["<pronoun:short> <rest>."]
 explanation = "В русском мы говорим «я дома», «он врач» без всякой связки, а в английском связка обязательна: I am, he/she/it is, we/you/they are. Самая частая ошибка русскоговорящего - выбросить эту связку вообще, сказать «I doctor» вместо «I am a doctor». Запомните её просто как часть местоимения: I am, you are, he is - одно целое, которое нельзя разорвать."
 order = 10
+level = "A1"
 family = "be-present"
 form = "statement"
 
@@ -124,6 +125,7 @@ say = "<pronoun> <pronoun:be-not> <rest>."
 accept = ["<pronoun> <pronoun:be> not <rest>.", "<pronoun:short> not <rest>."]
 explanation = "Отрицание строится той же связкой плюс not: am not, isn't, aren't. В разговоре почти всегда используют слитную форму isn't и aren't, а с I говорят am not (сокращения I'm not). Ошибка новичка - добавить don't туда, где уже есть am/is/are: «I don't tired» вместо «I'm not tired» - с to be частица do не нужна никогда."
 order = 20
+level = "A1"
 parents = ["be-present-statement"]
 family = "be-present"
 form = "negation"
@@ -190,6 +192,7 @@ pattern = "Am/Is/Are + <pronoun> + <rest>?"
 say = "<pronoun:be> <pronoun> <rest>?"
 explanation = "В вопросе связка просто выходит вперёд, перед местоимением: Is he at home?, Are you ready? Порядок слов - вот что здесь ломается у русских: по привычке хочется спросить «He is at home?» с интонацией, как в русском, но по-английски так не говорят - глагол обязан встать первым."
 order = 30
+level = "A1"
 parents = ["be-present-statement"]
 family = "be-present"
 form = "question"
@@ -255,6 +258,7 @@ say = "There <thing:be> <thing>."
 accept = ["<thing:there> <thing>."]
 explanation = "По-русски «в холодильнике есть молоко» начинается с места, а по-английски начинается с формулы there is/are - буквально «там имеется». Is берём для одного предмета, are - для нескольких. Ошибка новичка - переводить дословно и начинать с места («In the fridge is milk») или путать is/are по числу."
 order = 40
+level = "A1"
 parents = ["be-present-statement"]
 
   [[formula.sample]]
@@ -310,6 +314,7 @@ say = "<pronoun> <pronoun:have> <thing>."
 accept = ["<pronoun> <pronoun:have> got <thing>.", "<pronoun:got> <thing>."]
 explanation = "У обладания в английском нет отдельного слова вроде русского «у меня» - вместо этого меняется сам глагол: have для я/ты/мы/они, has для он/она/оно. В разговорной речи часто добавляют got (I've got a car), но и просто have тоже верно. Частая ошибка - сказать «I has» или «he have», перепутав, к кому какая форма относится."
 order = 50
+level = "A1"
 
   [[formula.sample]]
   native = "У меня есть машина."
@@ -377,6 +382,7 @@ pattern = "<pronoun> + <verb> + <rest>"
 say = "<pronoun> <verb> <rest>."
 explanation = "Это формула для обычных, повторяющихся дел: то, что вы делаете вообще, каждый день, а не прямо сейчас. Глагол берётся в самой простой форме, без всяких добавок - I work, you live, we play. Проблем здесь обычно немного, но помните: эта формула не подходит для он/она/оно - там появляется своя, со звуком -s (следующая формула)."
 order = 60
+level = "A1"
 family = "present-simple"
 form = "statement"
 
@@ -449,6 +455,7 @@ pattern = "<pronoun> + <verb-s> + <rest>"
 say = "<pronoun> <verb-s> <rest>."
 explanation = "С he/she/it к глаголу приклеивается звук -s: work становится works, live - lives. Это единственное место в настоящем времени, где глагол вообще меняется, и именно это место русскоговорящие чаще всего забывают - в русском окончания глагола зависят не от «он/она», а от лица и рода в прошедшем, поэтому рука не привыкла добавлять эту -s."
 order = 70
+level = "A1"
 parents = ["present-simple-statement"]
 
   [[formula.sample]]
@@ -517,6 +524,7 @@ say = "<pronoun> <pronoun:do-not> <verb> <rest>."
 accept = ["<pronoun> <pronoun:do> not <verb> <rest>."]
 explanation = "Отрицание строится с помощью don't (я/ты/мы/они) или doesn't (он/она/оно) плюс глагол в самой простой форме - без -s, ведь -s уже «спрятана» в doesn't. Вот тут и рождается частая ошибка: говорят «he doesn't works» вместо «he doesn't work», ставя -s дважды."
 order = 80
+level = "A1"
 parents = ["present-simple-he-she-it"]
 family = "present-simple"
 form = "negation"
@@ -596,6 +604,7 @@ pattern = "Do/Does + <pronoun> + <verb> + <rest>?"
 say = "<pronoun:do> <pronoun> <verb> <rest>?"
 explanation = "Вопрос начинается с do (я/ты/мы/они) или does (он/она/оно), а сам смысловой глагол снова стоит в простой форме без -s - вся работа по указанию на лицо уже сделана словом does. Ошибка новичка - спросить «Does he works?» вместо «Does he work?», либо вообще забыть do/does и спросить «He works?» с одной интонацией, как в русском."
 order = 90
+level = "A1"
 parents = ["present-simple-he-she-it"]
 family = "present-simple"
 form = "question"
@@ -671,6 +680,7 @@ pattern = "<pronoun> + want(s) to + <verb>"
 say = "<pronoun> want<pronoun:s> to <verb>."
 explanation = "После want всегда идёт to и глагол в простой форме - это целая склейка, want to, которую проще выучить как одно слово. Не забывайте про -s у he/she/it: he wants to go. Ошибка - сказать «I want go» без to, по аналогии с тем, как в русском «хочу пойти» не требует лишних слов между глаголами."
 order = 100
+level = "A1"
 parents = ["present-simple-he-she-it"]
 
   [[formula.sample]]
@@ -732,6 +742,7 @@ pattern = "<pronoun> + need(s) to + <verb>"
 say = "<pronoun> need<pronoun:s> to <verb>."
 explanation = "Формула та же, что и want to, только смысл ближе к необходимости: мне нужно, а не хочется. He/she/it снова получает -s: she needs to go. Разница с want to только в оттенке - выбирайте need, когда по-русски напрашивается «нужно» или «надо», а не «хочу»."
 order = 110
+level = "A2"
 parents = ["want-to-verb"]
 
   [[formula.sample]]
@@ -792,6 +803,7 @@ pattern = "Let's + <verb>"
 say = "Let's <verb>."
 explanation = "Let's - готовое приглашение сделать что-то вместе, за ним сразу простая форма глагола, без to и без изменений: Let's go, Let's eat. Ошибка новичка - добавить to (Let's to go) или местоимение мы (Let's we go) - Let's уже само по себе значит «давай мы», ничего добавлять не нужно."
 order = 120
+level = "A1"
 
   [[formula.sample]]
   native = "Давай пойдём гулять."
@@ -841,6 +853,7 @@ pattern = "How much/many + <noun> + do you need?"
 say = "How <noun:much> <noun> do you need?"
 explanation = "How much спрашивают про то, что не считается по штукам - деньги, время, вода; how many - про то, что можно посчитать - людей, дни, вещи. Русское «сколько» одно на всё, поэтому эта развилка обычно и путает: посмотрите на существительное - если у него есть множественное число (many books), берите many, если нет (much money) - much."
 order = 130
+level = "A1"
 parents = ["present-simple-question"]
 
   [[formula.sample]]
@@ -895,6 +908,7 @@ pattern = "<pronoun> + can/can't + <verb>"
 say = "<pronoun> can <verb>."
 explanation = "Can - удобная формула для умения и возможности, и она никогда не меняется по лицам: I can, he can, they can - без -s даже с он/она/оно. Отрицание - слитно can't. Ошибка новичка - добавить to после can (I can to swim) или поставить -s у he (he cans) - can всегда идёт голым, сразу за ним простой глагол."
 order = 140
+level = "A1"
 
   [[formula.sample]]
   native = "Я умею плавать."
@@ -957,6 +971,7 @@ pattern = "Can + <pronoun> + <verb>?"
 say = "Can <pronoun> <verb>?"
 explanation = "Can выходит вперёд для вопроса и просьбы - Can you help me? звучит как обычная вежливая просьба, а не строгий вопрос про умение. Порядок тот же принцип, что и везде: сначала глагол-помощник, потом местоимение, потом смысловой глагол без всяких добавок."
 order = 150
+level = "A1"
 parents = ["modal-can"]
 
   [[formula.sample]]
@@ -1013,6 +1028,7 @@ pattern = "<pronoun> + must + <verb>"
 say = "<pronoun> must <verb>."
 explanation = "Must - сильная необходимость, часто с оттенком срочности или правила: I must go, we must hurry. Как и can, must не меняется по лицам и не берёт -s, а после него сразу простая форма глагола без to. В повседневной речи вместо must чаще говорят have to (см. отдельную формулу), но must остаётся для правил, инструкций и сильных советов самому себе."
 order = 160
+level = "A2"
 parents = ["modal-can"]
 
   [[formula.sample]]
@@ -1073,6 +1089,7 @@ pattern = "<pronoun> + should + <verb>"
 say = "<pronoun> should <verb>."
 explanation = "Should - это мягкий совет, «стоило бы», а не жёсткое требование: You should rest звучит как забота, а не приказ. Ведёт себя точно как can и must - не меняется по лицам, сразу за ним простой глагол без to. Русскоговорящие иногда путают should с must, но should всегда мягче - это совет, который можно и не послушать."
 order = 170
+level = "A2"
 parents = ["modal-can"]
 
   [[formula.sample]]
@@ -1134,6 +1151,7 @@ say = "<pronoun> would like <thing/verb>."
 accept = ["<pronoun>'d like <thing/verb>."]
 explanation = "Would like - вежливая версия want, идеальна для заказа в кафе или просьбы: I'd like a coffee звучит культурнее, чем I want a coffee. Обычно сокращают would до 'd: I'd like, she'd like. После would like можно поставить и предмет (a coffee), и глагол с to (to order): I'd like to order. Ошибка - забыть 'd и сказать «I like a coffee», что меняет смысл на «мне нравится кофе вообще»."
 order = 180
+level = "A1"
 parents = ["want-to-verb", "modal-can"]
 
   [[formula.sample]]
@@ -1196,6 +1214,7 @@ pattern = "<pronoun> + have/has to + <verb>"
 say = "<pronoun> <pronoun:have> to <verb>."
 explanation = "Have to - самый разговорный способ сказать «должен, приходится», и в отличие от must он меняется по лицам, как обычный have: I have to, he has to. Ошибка новичка - смешать его с must и сказать «he must to go» (лишнее to) или забыть -s у has to с he/she/it."
 order = 190
+level = "A2"
 parents = ["have-got", "need-to-verb"]
 
   [[formula.sample]]
@@ -1258,6 +1277,7 @@ pattern = "<pronoun> + was/were + <rest>"
 say = "<pronoun> <pronoun:was> <rest>."
 explanation = "В прошлом у to be всего две формы: was для я/он/она/оно, were для ты/мы/они. Это проще, чем в настоящем, но именно поэтому русскоговорящие иногда путают было ли I was или I were - запомните: were только с you, we, they, всё остальное - was."
 order = 200
+level = "A2"
 parents = ["be-present-statement"]
 family = "be-past"
 form = "statement"
@@ -1319,6 +1339,7 @@ pattern = "Was/Were + <pronoun> + <rest>?"
 say = "<pronoun:was> <pronoun> <rest>?"
 explanation = "Как и в настоящем, was/were просто выходят вперёд местоимения: Were you there?, Was he late? Никакого do/did здесь не нужно - это касается только обычных глаголов, а to be всегда справляется сам, и в прошлом тоже."
 order = 210
+level = "A2"
 parents = ["be-present-question", "be-past-statement"]
 family = "be-past"
 form = "question"
@@ -1382,6 +1403,7 @@ pattern = "<pronoun> + <verb-ed/irregular> + <rest>"
 say = "<pronoun> <verb-ed/irregular>."
 explanation = "Для завершённого действия в прошлом обычные глаголы получают окончание -ed (work - worked), а самые частые глаголы вроде go, see, have меняются полностью и их формы нужно просто запомнить (went, saw, had). Хорошая новость - эта форма одна для всех местоимений, никакого -s у he/she/it здесь уже нет, это то, что путает по инерции после present simple."
 order = 220
+level = "A2"
 parents = ["present-simple-statement"]
 family = "past-simple"
 form = "statement"
@@ -1445,6 +1467,7 @@ say = "<pronoun> didn't <verb> <rest>."
 accept = ["<pronoun> did not <verb> <rest>."]
 explanation = "Отрицание в прошлом всегда через didn't - и после него глагол возвращается в самую простую форму, даже если это неправильный глагол: didn't go, а не didn't went. Именно эту ошибку - оставить прошедшую форму глагола после didn't - делают чаще всего, потому что кажется, будто прошедшее время нужно показать дважды."
 order = 230
+level = "A2"
 parents = ["present-simple-negation", "past-simple-statement"]
 family = "past-simple"
 form = "negation"
@@ -1521,6 +1544,7 @@ pattern = "Did + <pronoun> + <verb> + <rest>?"
 say = "Did <pronoun> <verb>?"
 explanation = "Вопрос делается через did впереди, и глагол снова стоит в простой форме без -ed и без неправильных изменений: Did you see him?, а не Did you saw him? Did уже сам по себе показывает, что речь о прошлом - смысловому глаголу второй раз это показывать не нужно."
 order = 240
+level = "A2"
 parents = ["present-simple-question", "past-simple-statement"]
 family = "past-simple"
 form = "question"
@@ -1587,6 +1611,7 @@ say = "<pronoun> will <verb>."
 accept = ["<pronoun>'ll <verb>."]
 explanation = "Will - самый простой способ говорить о будущем: одна форма на все местоимения, после неё глагол в простой форме без to. В речи will почти всегда сжимают до 'll: I'll call, we'll see. Ошибка новичка - добавить to после will (I will to go) по привычке от русского «буду» плюс инфинитив."
 order = 250
+level = "A2"
 parents = ["modal-can"]
 family = "future-will"
 form = "statement"
@@ -1652,6 +1677,7 @@ say = "<pronoun> won't <verb>."
 accept = ["<pronoun> will not <verb>."]
 explanation = "Отрицание will и not сливается в won't - это стоит просто запомнить как отдельное слово, потому что оно не выглядит как will плюс not на письме. После won't - опять простой глагол без to: I won't go, а не I won't to go."
 order = 260
+level = "A2"
 parents = ["future-will-statement"]
 family = "future-will"
 form = "negation"
@@ -1717,6 +1743,7 @@ pattern = "Will + <pronoun> + <verb>?"
 say = "Will <pronoun> <verb>?"
 explanation = "Will выходит вперёд местоимения так же, как can и должен и все остальные помощники: Will you help me? Форма глагола после него не меняется ни при каких условиях - никакого -s, никакого -ed, только простая форма."
 order = 270
+level = "A2"
 parents = ["future-will-statement"]
 family = "future-will"
 form = "question"
@@ -1776,6 +1803,7 @@ say = "<pronoun> <pronoun:be> going to <verb>."
 accept = ["<pronoun:short> going to <verb>."]
 explanation = "Going to берут для планов, о которых уже решили заранее, в отличие от will, который больше подходит для решений на ходу. Сборка идёт через to be (am/is/are), поэтому эта формула требует ту же связку, что и be-present: I'm going to, she's going to. Ошибка - забыть саму связку am/is/are и сказать просто «I going to go»."
 order = 280
+level = "A2"
 parents = ["be-present-statement", "want-to-verb"]
 
   [[formula.sample]]
@@ -1845,6 +1873,7 @@ say = "<pronoun> <pronoun:be> <verb-ing>."
 accept = ["<pronoun:short> <verb-ing>."]
 explanation = "Эта формула - для действия прямо сейчас, в эту минуту, в отличие от Present Simple, который про обычные дела вообще. Собирается из уже знакомой связки am/is/are плюс глагол с окончанием -ing: I'm working, she's cooking. Ошибка новичка - использовать здесь Present Simple там, где по-русски «сейчас» подразумевается, но не сказано словом: «Что ты делаешь?» - это всегда Continuous, «What are you doing?», а не «What do you do?»."
 order = 290
+level = "A1"
 parents = ["be-present-statement"]
 family = "present-continuous"
 form = "statement"
@@ -1912,6 +1941,7 @@ say = "<pronoun> <pronoun:be-not> <verb-ing>."
 accept = ["<pronoun> <pronoun:be> not <verb-ing>.", "<pronoun:short> not <verb-ing>."]
 explanation = "Отрицание в Continuous устроено так же, как у обычного to be: not добавляется прямо к am/is/are - I'm not working, she isn't sleeping. Никакого don't/doesn't здесь нет и быть не может - это частая путаница, потому что глагол на -ing сбивает с толку и хочется добавить do."
 order = 300
+level = "A1"
 parents = ["be-present-negation", "present-continuous-statement"]
 family = "present-continuous"
 form = "negation"
@@ -1978,6 +2008,7 @@ pattern = "Am/Is/Are + <pronoun> + <verb-ing>?"
 say = "<pronoun:be> <pronoun> <verb-ing>?"
 explanation = "В вопросе am/is/are просто выходят вперёд местоимения, как в вопросе с to be: Is she working? Are you reading? Главная фраза этой формулы - What are you doing? («Что ты делаешь?»): по-русски «сейчас» часто не говорят вслух, но если речь о том, что происходит в эту минуту, это всегда Continuous, а не What do you do? - тот спрашивает, кем ты работаешь."
 order = 305
+level = "A1"
 parents = ["be-present-question", "present-continuous-statement"]
 family = "present-continuous"
 form = "question"
@@ -2042,6 +2073,7 @@ pattern = "Let's + make/do/take/have + <thing>"
 say = "Let's <thing:verb> <thing>."
 explanation = "По-русски мы «принимаем решение», «делаем перерыв», «принимаем душ», а по-английски у каждого существительного свой глагол, и угадать его по русскому нельзя: make a decision, take a break, have lunch, do the shopping. Такие сочетания - коллокации - запоминаются целиком, как одно слово: не «решение» отдельно, а make a decision. Главная путаница - make и do: make - создать что-то (make a decision, make dinner), do - выполнить работу или обязанность (do the shopping, do the dishes)."
 order = 310
+level = "A2"
 parents = ["lets-verb"]
 
   [[formula.sample]]
@@ -2095,6 +2127,7 @@ say = "Can you <phrasal:verb> <phrasal:particle> <phrasal:thing>?"
 accept = ["Can you <phrasal:verb> <phrasal:thing> <phrasal:particle>?"]
 explanation = "Фразовый глагол - глагол с маленьким словом-частицей (off, on, up), и вместе они значат совсем другое, чем по отдельности: turn - поворачивать, а turn off - выключать, pick - выбирать, а pick up - поднимать или брать трубку. Запоминать такую пару нужно целиком, как одно слово. Если у глагола есть предмет - the light, the phone, - частица может стоять и до него, и после: turn off the light и turn the light off правильны оба."
 order = 320
+level = "A2"
 parents = ["modal-can-question"]
 
   [[formula.sample]]
@@ -2150,6 +2183,7 @@ pattern = "Can you + <phrasal>?"
 say = "Can you <phrasal:verb> <phrasal:it> <phrasal:particle>?"
 explanation = "Когда предмет - местоимение, it или them, частица уходит только за него: turn it off, pick them up. Сказать turn off it нельзя - это самая частая ошибка с фразовыми глаголами, и порядок здесь и есть вся формула. С существительным можно и так, и так (turn off the light, turn the light off), с местоимением - только внутрь."
 order = 330
+level = "A2"
 parents = ["phrasal-verb-object"]
 
   [[formula.sample]]

@@ -36,6 +36,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::{Row, SqlitePool};
 
 use crate::lexicon;
+use crate::progress::Cefr;
 use crate::say::{Filling, Template};
 use crate::scheduling::{Direction, Kind};
 
@@ -184,6 +185,11 @@ pub struct Formula {
     pub explanation: String,
     /// The order formulas are introduced in.
     pub order: i64,
+    /// The level of the Common European Framework it belongs to: what the
+    /// grammar half of the learner's level is counted from. Absent, the
+    /// formula is counted at none.
+    #[serde(default)]
+    pub level: Option<Cefr>,
     /// The shape this formula is one form of, when it is: `be-present` holds
     /// a statement, a negation and a question. Absent for a formula that has
     /// no sisters - `let's`, `how much` - and the drill shows those without a
@@ -928,8 +934,8 @@ async fn insert_parents(tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>, pack: &Pac
 async fn insert_formula(tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>, pack: &Pack, formula: &Formula) -> Result<()> {
     let (pack_id, target) = (pack.id.as_str(), pack.target.as_str());
     sqlx::query(
-        "INSERT INTO formula (id, pack_id, target, name, pattern, explanation, position, family, form, say, accept)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO formula (id, pack_id, target, name, pattern, explanation, position, family, form, say, accept, level)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(&formula.id)
     .bind(pack_id)
@@ -942,6 +948,7 @@ async fn insert_formula(tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>, pack: &Pac
     .bind(formula.form.map(Form::as_str))
     .bind(formula.say.as_deref())
     .bind(serde_json::to_string(&formula.accept).context("failed to write the answers a formula accepts")?)
+    .bind(formula.level.map(Cefr::as_str))
     .execute(&mut **tx)
     .await
     .with_context(|| format!("failed to insert formula {}", formula.id))?;
@@ -1193,6 +1200,11 @@ order = 20
 
         for formula in &pack.formulas {
             assert!(!formula.explanation.trim().is_empty(), "formula {} has no explanation", formula.id);
+            assert!(
+                formula.level.is_some(),
+                "formula {} is at no level, and the learner's is counted without it",
+                formula.id
+            );
             assert!(
                 formula.samples.len() >= 2,
                 "formula {} shows only {} example(s); one is not a pattern",

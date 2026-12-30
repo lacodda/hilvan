@@ -1018,6 +1018,14 @@ Where the learner stood at a moment, beside where they stand now, counted the wa
 
 `answers` counts asked answers only. `began` is the first of them - how far back there is anything to look at - or `null`. `waiting` is not told of the past.
 
+### `GET /api/model/changes`
+
+What changed between two moments: which words and formulas were started, took hold and came loose. Described in [Progress](/hilvan/reference/progress/#get-apimodelchanges).
+
+## Progress
+
+`GET /api/progress`, `GET /api/week` and `GET /api/week/note` - the estimated level, the forecast, the reference text month by month, and a week of study in numbers or as a note - are described in [Progress](/hilvan/reference/progress/).
+
 ## Voice
 
 `GET /api/speech`, `GET /api/voices` and `PUT /api/voices/{language}` sit behind the same door as the study endpoints; they are described in [Voice](/hilvan/reference/voice/).
